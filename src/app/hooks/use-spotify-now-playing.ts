@@ -1,57 +1,78 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import type {NowPlayingTrack} from '../../spotify/spotify.server.js'
+import {useLanyard} from './use-lanyard.js'
+import type {LanyardActivity} from './use-lanyard.js'
 
 export type SpotifyStatus = 'loading' | 'ready' | 'error'
 
-const POLL_MS = 7000
+function isYouTubeMusicActivity(activity: LanyardActivity): boolean {
+  const name = activity.name.toLowerCase()
+  if (name.includes('youtube music') || name.includes('yt music')) return true
+  // Fallback: aktivitas "Listening to" (type 2) selain Spotify
+  if (activity.type === 2 && name !== 'spotify') return true
+  return false
+}
+
+function resolveActivityImage(activity: LanyardActivity): string {
+  const raw = activity.assets?.large_image
+  if (!raw) return ''
+  if (raw.startsWith('mp:external/')) {
+    return `https://media.discordapp.net/external/${raw.slice('mp:external/'.length)}`
+  }
+  if (raw.startsWith('https://') || raw.startsWith('http://')) {
+    return raw
+  }
+  if (activity.application_id) {
+    return `https://cdn.discordapp.com/app-assets/${activity.application_id}/${raw}.png`
+  }
+  return ''
+}
+
+function activityToTrack(activity: LanyardActivity): NowPlayingTrack | null {
+  const song = activity.details?.trim() || activity.state?.trim()
+  if (!song) return null
+
+  const artist = activity.details && activity.state ? activity.state.replace(/^by\s+/i, '').trim() : 'YouTube Music'
+  const album = activity.assets?.large_text?.trim() || 'YouTube Music'
+  const start = activity.timestamps?.start ?? 0
+  const end = activity.timestamps?.end ?? 0
+
+  return {
+    song,
+    artist,
+    album,
+    album_art_url: resolveActivityImage(activity),
+    track_id: encodeURIComponent(`${song} ${artist}`),
+    is_playing: true,
+    timestamps: {start, end},
+  }
+}
 
 /**
- * Polls our own `/api/now-playing` resource route (which talks to the real
- * Spotify Web API server-side) instead of listening to Discord/Lanyard.
- * Pauses polling while the tab is in the background to avoid wasting Spotify
- * API calls, and immediately re-polls when the tab becomes visible again.
+ * Membaca lagu YouTube Music yang sedang diputar langsung dari Discord Rich Presence via Lanyard.
+ * Tidak lagi memanggil `/api/now-playing` (Spotify Web API).
  */
 export function useSpotifyNowPlaying() {
-  const [track, setTrack] = useState<NowPlayingTrack | null>(null)
-  const [status, setStatus] = useState<SpotifyStatus>('loading')
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const {data, status} = useLanyard()
+  const [stickyTrack, setStickyTrack] = useState<NowPlayingTrack | null>(null)
 
+  const liveTrack = useMemo(() => {
+    const activity = data?.activities?.find(isYouTubeMusicActivity)
+    return activity ? activityToTrack(activity) : null
+  }, [data?.activities])
+
+  // Tahan track selama 6 detik saat ganti lagu supaya widget tidak berkedip.
   useEffect(() => {
-    let cancelled = false
-
-    const poll = async () => {
-      try {
-        const res = await fetch('/api/now-playing')
-        if (!res.ok) throw new Error(`${res.status}`)
-        const data = (await res.json()) as {track: NowPlayingTrack | null}
-        if (cancelled) return
-        setTrack(data.track)
-        setStatus('ready')
-      } catch {
-        if (!cancelled) setStatus(prev => (prev === 'ready' ? prev : 'error'))
-      } finally {
-        if (!cancelled && document.visibilityState === 'visible') {
-          timerRef.current = setTimeout(poll, POLL_MS)
-        }
-      }
+    if (liveTrack) {
+      setStickyTrack(liveTrack)
+      return
     }
+    const timer = setTimeout(() => setStickyTrack(null), 6000)
+    return () => clearTimeout(timer)
+  }, [liveTrack])
 
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        if (timerRef.current) clearTimeout(timerRef.current)
-        poll()
-      }
-    }
-
-    poll()
-    document.addEventListener('visibilitychange', onVisibilityChange)
-
-    return () => {
-      cancelled = true
-      if (timerRef.current) clearTimeout(timerRef.current)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [])
-
-  return {track, status}
+  return {
+    track: liveTrack ?? stickyTrack,
+    status: status as SpotifyStatus,
+  }
 }
