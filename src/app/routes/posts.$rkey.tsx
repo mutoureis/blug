@@ -18,41 +18,70 @@ import {Link as ExternalLink} from '../components/link'
 import {BskyEmbed} from '../components/bsky-embed'
 import {Comments} from '../components/comments'
 
-export const loader = async ({params}: LoaderFunctionArgs) => {
-  const {rkey} = params
-  const [post, profile] = await Promise.all([getPost(rkey!), getProfile()])
-  return json({did: getDid(), post, profile, rkey})
-}
-
-export const meta: MetaFunction<typeof loader> = ({data}) => {
+function extractPostSeo(post: LeafletDocument, did?: string) {
   let postText = ''
-  let ogImageUrl
-  if (data) {
-    for (const block of data.post.content.pages[0].blocks) {
+  let ogImageUrl: string | undefined = post.coverImage?.ref?.$link && did
+    ? `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${post.coverImage.ref.$link}@jpeg`
+    : undefined
+
+  for (const page of post.content?.pages ?? []) {
+    for (const block of page.blocks ?? []) {
       if (block.block.$type === 'pub.leaflet.blocks.text') {
-        postText += `\n${block.block.plaintext}`
-      } else if (!ogImageUrl && block.block.$type === 'pub.leaflet.blocks.image') {
-        ogImageUrl = `https://cdn.bsky.app/img/feed_fullsize/plain/${data.did}/${block.block.image.ref.$link}@jpeg`
+        postText += ` ${block.block.plaintext}`
+      } else if (!ogImageUrl && did && block.block.$type === 'pub.leaflet.blocks.image' && block.block.image?.ref?.$link) {
+        ogImageUrl = `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${block.block.image.ref.$link}@jpeg`
       }
     }
   }
+
+  const normalized = postText.replace(/\s+/g, ' ').trim()
+  const fallbackDesc = normalized.length > 160 ? `${normalized.slice(0, 157).trimEnd()}...` : normalized
+  const description = post.description?.trim() || fallbackDesc || `${post.title} — mutho.`
+  return {description, ogImageUrl}
+}
+
+export const loader = async ({params}: LoaderFunctionArgs) => {
+  const {rkey} = params
+  const [post, profile] = await Promise.all([getPost(rkey!), getProfile()])
+  const siteUrl = (process.env.SITE_URL ?? 'https://www.mutho.my.id').replace(/\/+$/, '')
+  return json({did: getDid(), post, profile, rkey, siteUrl})
+}
+
+export const meta: MetaFunction<typeof loader> = ({data}) => {
+  if (!data?.post) {
+    return [{title: 'Post Not Found | mutho.'}]
+  }
+
+  const {post, did, rkey, siteUrl} = data
+  const title = String(post.title)
+  const {description, ogImageUrl} = extractPostSeo(post, did)
+  const canonicalUrl = `${siteUrl}/posts/${encodeURIComponent(rkey ?? post.rkey)}`
+
   return [
-    {title: `${data?.post.title} | mutho.`},
-    {name: 'description', content: data?.post.description ?? `${postText.split(' ').slice(0, 100).join(' ')}...`},
-    {name: 'og:title', content: data?.post.title},
-    {name: 'og:description', content: data?.post.description ?? `${postText.split(' ').slice(0, 100).join(' ')}...`},
+    {title: `${title} | mutho.`},
+    {name: 'description', content: description},
+    {tagName: 'link', rel: 'canonical', href: canonicalUrl},
+    {property: 'og:type', content: 'article'},
+    {property: 'og:url', content: canonicalUrl},
+    {property: 'og:title', content: title},
+    {property: 'og:description', content: description},
+    ...(post.publishedAt ? [{property: 'article:published_time', content: post.publishedAt}] : []),
     ...(ogImageUrl ? [{property: 'og:image', content: ogImageUrl}] : []),
+    {name: 'twitter:title', content: title},
+    {name: 'twitter:description', content: description},
+    ...(ogImageUrl ? [{name: 'twitter:image', content: ogImageUrl}] : []),
     // Penanda dokumen standard.site (verifikasi/penemuan post oleh aplikasi ATProto lain).
-    ...(data ? [{tagName: 'link', rel: 'site.standard.document', href: `at://${data.did}/site.standard.document/${data.rkey}`}] : []),
+    ...(did ? [{tagName: 'link', rel: 'site.standard.document', href: `at://${did}/site.standard.document/${rkey}`}] : []),
   ]
 }
 
 export default function Posts() {
-  const {did, post, profile, rkey} = useLoaderData<{
+  const {did, post, profile, rkey, siteUrl} = useLoaderData<{
     did: string
     post: LeafletDocument
     profile: AppBskyActorDefs.ProfileViewDetailed
     rkey: string
+    siteUrl: string
   }>()
 
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -60,11 +89,36 @@ export default function Posts() {
   if (!post) return <PostError />
 
   const publishedDate = new Date(post.publishedAt)
+  const canonicalUrl = `${siteUrl}/posts/${encodeURIComponent(rkey)}`
+  const {description, ogImageUrl} = extractPostSeo(post, did)
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: String(post.title),
+    description,
+    datePublished: publishedDate.toISOString(),
+    url: canonicalUrl,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonicalUrl,
+    },
+    author: {
+      '@type': 'Person',
+      name: profile?.displayName || 'Mutho',
+      url: siteUrl,
+    },
+    ...(ogImageUrl ? {image: [ogImageUrl]} : {}),
+    ...(post.tags?.length ? {keywords: post.tags.join(', ')} : {}),
+  }
 
   return (
     <div
       className="max-w-2xl mx-auto px-6 py-7"
       style={{minHeight: 'calc(100vh - 52px - 48px)'}}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}}
+      />
 
       <Link to="/blog" prefetch="intent" className="inline-block font-mono text-[16px] text-[#555] hover:text-[#4a9eff] transition-colors mb-4">
         ← Writing
@@ -137,8 +191,9 @@ function Header({block}: {block: LeafletHeaderBlock}) {
     5: 'font-display text-[16px] text-[#e0e0e0] pt-3 leading-tight',
     6: 'font-mono uppercase tracking-wider text-[16px] text-[#555] pt-3',
   }
-  const Tag = (['h1','h2','h3','h4','h5','h6'] as const)[block.level - 1]
-  return <Tag className={sizes[block.level] ?? sizes[3]}>{block.plaintext}</Tag>
+  const level = block.level ?? 3
+  const Tag = (['h1','h2','h3','h4','h5','h6'] as const)[level - 1]
+  return <Tag className={sizes[level] ?? sizes[3]}>{block.plaintext}</Tag>
 }
 
 function Text({plaintext, facets, textSize = 'default'}: {
