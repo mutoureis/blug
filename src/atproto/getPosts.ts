@@ -12,10 +12,10 @@ export const getPosts = async (
     return cachedRes
   }
 
-  const repo = process.env.ATP_IDENTIFIER!
+  const repo = process.env.ATP_DID || process.env.ATP_IDENTIFIER!
   const service = process.env.ATP_SERVICE!
   console.log('[getPosts] fetching from ATP_SERVICE:', service)
-  console.log('[getPosts] repo (ATP_IDENTIFIER):', repo)
+  console.log('[getPosts] repo:', repo)
 
   const res = await ATP_AGENT.com.atproto.repo.listRecords({
     collection: 'site.standard.document',
