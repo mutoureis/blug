@@ -275,7 +275,7 @@ function Hero({initial}: {initial: LanyardData | null}) {
 
   // Custom status (type 4) dan aktivitas lain (game/app). Spotify sudah punya kartu sendiri.
   const customStatus = data?.activities.find(a => a.type === 4)
-  const otherActivities = (data?.activities ?? []).filter(a => a.type !== 4 && a.name !== 'Spotify')
+  const otherActivities = (data?.activities ?? []).filter(a => a.type !== 4 && a.type !== 2 && !/spotify|youtube music|yt music/i.test(a.name))
   const hasExtras = Boolean(customStatus?.state || customStatus?.emoji || otherActivities.length > 0)
 
   const sizeCls = 'w-[84px] h-[84px] sm:w-[120px] sm:h-[120px] lg:w-[112px] lg:h-[112px]'
