@@ -61,21 +61,29 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
 
   return (
     <a
-      href={`https://open.spotify.com/track/${spotify.track_id}`}
+      href={`https://music.youtube.com/search?q=${spotify.track_id}`}
       target="_blank"
       rel="noopener noreferrer"
       className={`flex items-center gap-3 rounded-xl border bg-[#111] p-3 transition-colors hover:bg-[#161616] ${
-        live ? 'border-[#1ed760]/35' : 'border-[#1c1c1c]'
+        live ? 'border-[#ff4e45]/35' : 'border-[#1c1c1c]'
       } ${className}`}>
-      <img
-        src={spotify.album_art_url}
-        alt=""
-        className={`w-14 h-14 rounded-lg shrink-0 object-cover ${live ? 'art-glow' : 'opacity-80'}`}
-      />
+      {spotify.album_art_url ? (
+        <img
+          src={spotify.album_art_url}
+          alt=""
+          className={`w-14 h-14 rounded-lg shrink-0 object-cover ${live ? 'art-glow' : 'opacity-80'}`}
+        />
+      ) : (
+        <div
+          className="w-14 h-14 rounded-lg shrink-0 flex items-center justify-center text-lg bg-[#1a1a1a] border border-[#262626]"
+          aria-hidden="true">
+          🎵
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <div
           className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] uppercase mb-0.5 ${
-            live ? 'text-[#1ed760]' : 'text-[#666]'
+            live ? 'text-[#ff4e45]' : 'text-[#666]'
           }`}>
           {live && <EqBars live />}
           <span className="truncate">{label}</span>
@@ -85,11 +93,11 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
         </div>
         <div className="font-mono text-xs text-[#999] truncate">by {spotify.artist}</div>
         <div className={`font-mono text-xs text-[#666] truncate ${mode === 'last' ? '' : 'mb-1.5'}`}>on {spotify.album}</div>
-        {mode !== 'last' && (
+        {mode !== 'last' && (mode === 'paused' || (start > 0 && end > start)) && (
           <>
             <div className="h-1 rounded-full bg-[#242424] overflow-hidden">
               <div
-                className={`h-full transition-[width] ${mode === 'playing' ? 'bg-[#1ed760]' : 'bg-[#6b6b73]'}`}
+                className={`h-full transition-[width] ${mode === 'playing' ? 'bg-[#ff4e45]' : 'bg-[#6b6b73]'}`}
                 style={{width: `${progress}%`}}
               />
             </div>
@@ -112,24 +120,32 @@ export function SpotifyCompactCard({spotify, className = ''}: {spotify: NowPlayi
     mode === 'paused' ? 'Paused' : mode === 'last' && spotify.last_played_at ? timeAgo(spotify.last_played_at, Date.now()) : null
   return (
     <a
-      href={`https://open.spotify.com/track/${spotify.track_id}`}
+      href={`https://music.youtube.com/search?q=${spotify.track_id}`}
       target="_blank"
       rel="noopener noreferrer"
       className={`flex items-center gap-3 rounded-xl border border-[#1e1e1e] bg-[#111111] p-3 transition-colors hover:bg-[#161616] ${className}`}>
-      <img
-        src={spotify.album_art_url}
-        alt=""
-        className={`w-12 h-12 rounded-lg shrink-0 object-cover ${mode === 'playing' ? '' : 'opacity-80'}`}
-      />
+      {spotify.album_art_url ? (
+        <img
+          src={spotify.album_art_url}
+          alt=""
+          className={`w-12 h-12 rounded-lg shrink-0 object-cover ${mode === 'playing' ? '' : 'opacity-80'}`}
+        />
+      ) : (
+        <div
+          className="w-12 h-12 rounded-lg shrink-0 flex items-center justify-center text-base bg-[#1a1a1a] border border-[#262626]"
+          aria-hidden="true">
+          🎵
+        </div>
+      )}
       <div className="min-w-0 flex-1">
-        <div className={`font-mono text-[13px] leading-snug line-clamp-2 break-words ${mode === 'playing' ? 'text-[#1ed760]' : 'text-[#e4e4e7]'}`}>
+        <div className={`font-mono text-[13px] leading-snug line-clamp-2 break-words ${mode === 'playing' ? 'text-[#ff4e45]' : 'text-[#e4e4e7]'}`}>
           {spotify.song}
         </div>
         <div className="font-mono text-[12px] text-[#8b8b93] mt-0.5 truncate">{spotify.artist}</div>
         {meta && <div className="font-mono text-[10.5px] text-[#5a5a62] mt-0.5">{meta}</div>}
       </div>
       {mode === 'playing' && (
-        <span className="text-[#1ed760] shrink-0">
+        <span className="text-[#ff4e45] shrink-0">
           <EqBars live />
         </span>
       )}
