@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /debug-list
+
+Sitemap: https://www.mutho.my.id/sitemap.xml
