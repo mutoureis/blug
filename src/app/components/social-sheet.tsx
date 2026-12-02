@@ -97,7 +97,7 @@ const GROUPS: Group[] = [
     title: 'Social',
     items: [
       {key: 'threads', label: 'Threads', sub: '@rioumoe', href: 'https://www.threads.com/@rioumoe', color: '#4a9eff'},
-      {key: 'instagram', label: 'Instagram', sub: '@mthrrbrqh', href: 'https://www.instagram.com/mthrrbrqh', color: '#e1306c'},
+      {key: 'instagram', label: 'Instagram', sub: '@mutho_hhar', href: 'https://www.instagram.com/mutho_hhar', color: '#e1306c'},
     ],
   },
   {
@@ -118,7 +118,7 @@ const GROUPS: Group[] = [
 
 const EMAIL = 'mail@mutho.my.id'
 
-const TOTAL_LINKS =GROUPS.reduce((n, g) => n + g.items.length, 0) + 1 // + email
+const TOTAL_LINKS = GROUPS.reduce((n, g) => n + g.items.length, 0) + 1 // + email
 
 function IconBox({name, color, dot}: {name: string; color: string; dot?: string}) {
   return (
