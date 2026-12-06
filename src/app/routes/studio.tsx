@@ -1,379 +1,621 @@
-import { useState } from "react";
-import {
-  json,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from "@remix-run/node";
-import { Form, Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
-import {
-  getBlueskyNotifications,
-  publishBlueskyPost,
-  publishLeafletWriting,
-  publishZeensPhoto,
-  verifyStudioPin,
-  type StudioNotificationItem,
-} from "../lib/studio.server";
+import {json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction} from '@remix-run/node'
+import {useActionData, useLoaderData, useNavigation, useSubmit} from '@remix-run/react'
+import {useEffect, useRef, useState} from 'react'
+import {requireStudioAuth} from '../../studio/auth.server.js'
+import {publishBluesky} from '../../studio/bluesky.server.js'
+import {publishLeaflet} from '../../studio/leaflet.server.js'
+import {publishZeen} from '../../studio/zeen.server.js'
+import {fetchNotifications, getUnreadCount} from '../../studio/notifications.server.js'
 
 export const meta: MetaFunction = () => [
-  { title: "Mutho Studio — AT Protocol Control Center" },
-];
+  {title: 'Mutho Studio | mutho.'},
+  {name: 'robots', content: 'noindex,nofollow'},
+]
 
-export async function loader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const replyUri = url.searchParams.get("replyUri") ?? "";
-  const replyCid = url.searchParams.get("replyCid") ?? "";
-  const replyAuthor = url.searchParams.get("author") ?? "";
-  const notifications = await getBlueskyNotifications(15);
-
-  return json({
-    notifications,
-    deepLinkReply: replyUri ? { replyUri, replyCid, replyAuthor } : null,
-  });
-}
-
-export async function action({ request }: ActionFunctionArgs) {
-  const formData = await request.formData();
-  const intent = String(formData.get("intent") ?? "");
-  const pin = String(formData.get("pin") ?? "");
-
-  if (!verifyStudioPin(pin)) {
-    return json({ ok: false, message: "PIN Studio salah." }, { status: 401 });
-  }
-
+export async function loader({request}: LoaderFunctionArgs) {
+  const url = new URL(request.url)
+  const key = url.searchParams.get('key') || ''
   try {
-    if (intent === "bluesky") {
-      const text = String(formData.get("text") ?? "").trim();
-      const replyToUri = String(formData.get("replyToUri") ?? "").trim();
-      const replyToCid = String(formData.get("replyToCid") ?? "").trim();
-
-      if (!text) {
-        return json({ ok: false, message: "Teks status tidak boleh kosong." });
-      }
-
-      await publishBlueskyPost({
-        text,
-        replyToUri: replyToUri || undefined,
-        replyToCid: replyToCid || undefined,
-      });
-
-      return json({
-        ok: true,
-        message: "Berhasil diposting ke Bluesky (otomatis tampil realtime).",
-      });
-    }
-
-    if (intent === "leaflet") {
-      const title = String(formData.get("title") ?? "").trim();
-      const description = String(formData.get("description") ?? "").trim();
-      const content = String(formData.get("content") ?? "").trim();
-
-      if (!title || !content) {
-        return json({
-          ok: false,
-          message: "Judul dan isi tulisan wajib diisi.",
-        });
-      }
-
-      await publishLeafletWriting({ title, description, content });
-      return json({ ok: true, message: "Tulisan berhasil terbit di Leaflet." });
-    }
-
-    if (intent === "zeens") {
-      const file = formData.get("photo");
-      const alt = String(formData.get("alt") ?? "").trim();
-
-      if (!(file instanceof File) || file.size === 0) {
-        return json({ ok: false, message: "Pilih file gambar terlebih dahulu." });
-      }
-
-      const buffer = await file.arrayBuffer();
-      await publishZeensPhoto({
-        fileBuffer: buffer,
-        mimeType: file.type,
-        alt,
-      });
-
-      return json({ ok: true, message: "Foto berhasil diunggah ke Zeens." });
-    }
-
-    return json({ ok: false, message: "Aksi tidak dikenali." });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Terjadi kesalahan server.";
-    return json({ ok: false, message: msg }, { status: 500 });
+    const [notifications, unread] = await Promise.all([
+      fetchNotifications(20).catch(() => []),
+      getUnreadCount().catch(() => 0),
+    ])
+    return json({
+      notifications,
+      unread,
+      hasThreads: Boolean(process.env.THREADS_ACCESS_TOKEN && process.env.THREADS_USER_ID),
+      hasX: Boolean(process.env.X_API_KEY && process.env.X_ACCESS_TOKEN),
+      needPin: Boolean(process.env.STUDIO_SECRET) && key !== process.env.STUDIO_SECRET,
+    })
+  } catch {
+    return json({notifications: [], unread: 0, hasThreads: false, hasX: false, needPin: false})
   }
 }
+
+export async function action({request}: ActionFunctionArgs) {
+  try {
+    await requireStudioAuth(request)
+    const formData = await request.formData()
+    const intent = String(formData.get('intent') || '')
+
+    if (intent === 'bluesky') {
+      const text = String(formData.get('text') || '')
+      const crossThreads = formData.get('crossThreads') === 'on'
+      const crossX = formData.get('crossX') === 'on'
+      const imageEntries = formData.getAll('images') as File[]
+      const images: {buffer: Buffer; mimeType: string; alt: string}[] = []
+      for (const file of imageEntries) {
+        if (file && typeof file === 'object' && file.size > 0) {
+          images.push({
+            buffer: Buffer.from(await file.arrayBuffer()),
+            mimeType: file.type || 'image/jpeg',
+            alt: '',
+          })
+        }
+      }
+      const res = await publishBluesky({text, images, crossThreads, crossX})
+      return json({ok: true, intent, res})
+    }
+
+    if (intent === 'leaflet') {
+      const title = String(formData.get('title') || '')
+      const subtitle = String(formData.get('subtitle') || '')
+      const body = String(formData.get('body') || '')
+      const tags = String(formData.get('tags') || '')
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean)
+      const res = await publishLeaflet({title, subtitle, body, tags})
+      return json({ok: true, intent, res})
+    }
+
+    if (intent === 'zeen') {
+      const caption = String(formData.get('caption') || '')
+      const fileEntries = formData.getAll('photos') as File[]
+      const files: {buffer: Buffer; mimeType: string; alt: string}[] = []
+      for (const file of fileEntries) {
+        if (file && typeof file === 'object' && file.size > 0) {
+          files.push({
+            buffer: Buffer.from(await file.arrayBuffer()),
+            mimeType: file.type || 'image/jpeg',
+            alt: caption,
+          })
+        }
+      }
+      const res = await publishZeen({caption, files})
+      return json({ok: true, intent, res})
+    }
+
+    return json({ok: false, error: 'Intent tidak dikenal'}, {status: 400})
+  } catch (err: any) {
+    return json({ok: false, error: err?.message || 'Gagal memproses permintaan'}, {status: 400})
+  }
+}
+
+type Tab = 'bluesky' | 'leaflet' | 'zeen' | 'inbox'
 
 export default function StudioPage() {
-  const { notifications, deepLinkReply } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
-  const navigation = useNavigation();
-  const isSubmitting = navigation.state === "submitting";
+  const {notifications, unread, hasThreads, hasX} = useLoaderData<typeof loader>()
+  const actionData = useActionData<typeof action>()
+  const nav = useNavigation()
+  const submit = useSubmit()
+  const busy = nav.state !== 'idle'
 
-  const [activeTab, setActiveTab] = useState<
-    "bluesky" | "leaflet" | "zeens" | "inbox"
-  >(deepLinkReply ? "bluesky" : "bluesky");
-  const [pin, setPin] = useState("");
-  const [postText, setPostText] = useState(
-    deepLinkReply?.replyAuthor ? `@${deepLinkReply.replyAuthor} ` : ""
-  );
-  const [replyTarget, setReplyTarget] = useState<{
-    uri: string;
-    cid: string;
-    author: string;
-  } | null>(
-    deepLinkReply
-      ? {
-          uri: deepLinkReply.replyUri,
-          cid: deepLinkReply.replyCid,
-          author: deepLinkReply.replyAuthor,
-        }
-      : null
-  );
+  const [tab, setTab] = useState<Tab>('bluesky')
+  const [pin, setPin] = useState('')
+  const [bskyText, setBskyText] = useState('')
+  const [crossThreads, setCrossThreads] = useState(hasThreads)
+  const [crossX, setCrossX] = useState(false)
+  const [notifPerm, setNotifPerm] = useState<string>('default')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const photoRef = useRef<HTMLInputElement>(null)
 
-  const handleQuickReply = (item: StudioNotificationItem) => {
-    setReplyTarget({
-      uri: item.uri,
-      cid: item.cid,
-      author: item.authorHandle,
-    });
-    setPostText(`@${item.authorHandle} `);
-    setActiveTab("bluesky");
-  };
+  useEffect(() => {
+    const saved = localStorage.getItem('mutho_studio_pin')
+    if (saved) setPin(saved)
+    if ('Notification' in window) setNotifPerm(Notification.permission)
+  }, [])
+
+  function handlePinChange(v: string) {
+    setPin(v)
+    localStorage.setItem('mutho_studio_pin', v)
+  }
+
+  async function enablePush() {
+    if (!('Notification' in window)) return
+    const p = await Notification.requestPermission()
+    setNotifPerm(p)
+    if (p === 'granted' && 'serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready
+      reg.showNotification('Mutho Studio aktif', {
+        body: 'Notifikasi Bluesky & Threads siap muncul.',
+        icon: '/favicon.ico',
+      })
+    }
+  }
+
+  function submitForm(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const fd = new FormData(e.currentTarget)
+    fd.set('pin', pin)
+    submit(fd, {method: 'post', encType: 'multipart/form-data'})
+  }
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100">
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <header className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Mutho Studio</h1>
-            <p className="text-xs text-neutral-500">
-              AT Protocol Control Center • mutho.my.id
-            </p>
-          </div>
-          <Link
-            to="/"
-            className="text-xs px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-sky-500/50 transition-colors"
-          >
-            ← Beranda
-          </Link>
-        </header>
-
-        {/* PIN Keamanan */}
-        <div className="mb-5">
-          <input
-            type="password"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            placeholder="PIN Studio (opsional jika STUDIO_SECRET diset)"
-            className="w-full px-3.5 py-2 text-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 focus:outline-none focus:border-sky-500"
-          />
+    <div style={{maxWidth: '640px', margin: '0 auto', padding: '24px 16px 80px'}}>
+      {/* Header */}
+      <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px'}}>
+        <div>
+          <h1 style={{fontSize: '20px', fontWeight: 700, color: '#f0f0f0', margin: 0}}>
+            Mutho Studio
+          </h1>
+          <p style={{fontSize: '12px', color: '#8b8b93', margin: '4px 0 0'}}>
+            AT Protocol Control Center · mutho.my.id
+          </p>
         </div>
-
-        {/* Status Feedback */}
-        {actionData && (
-          <div
-            className={`mb-5 p-3.5 rounded-xl text-sm border ${
-              actionData.ok
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                : "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400"
-            }`}
+        {notifPerm !== 'granted' && (
+          <button
+            type="button"
+            onClick={enablePush}
+            style={{
+              fontSize: '11px',
+              padding: '6px 12px',
+              borderRadius: '999px',
+              border: '1px solid #26262b',
+              backgroundColor: '#141416',
+              color: '#d4d4d8',
+              cursor: 'pointer',
+            }}
           >
-            {actionData.message}
-          </div>
-        )}
-
-        {/* Navigasi Tab */}
-        <div className="grid grid-cols-4 gap-2 p-1 rounded-xl bg-neutral-200/70 dark:bg-neutral-900 mb-6 text-xs font-medium">
-          {(["bluesky", "leaflet", "zeens", "inbox"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              className={`py-2 rounded-lg capitalize transition-all ${
-                activeTab === tab
-                  ? "bg-white dark:bg-neutral-800 shadow-sm text-sky-600 dark:text-sky-400"
-                  : "text-neutral-600 dark:text-neutral-400"
-              }`}
-            >
-              {tab === "inbox" ? `Inbox (${notifications.length})` : tab}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab 1: Bluesky Post */}
-        {activeTab === "bluesky" && (
-          <Form
-            method="post"
-            className="space-y-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/60 p-5"
-          >
-            <input type="hidden" name="intent" value="bluesky" />
-            <input type="hidden" name="pin" value={pin} />
-            <input
-              type="hidden"
-              name="replyToUri"
-              value={replyTarget?.uri ?? ""}
-            />
-            <input
-              type="hidden"
-              name="replyToCid"
-              value={replyTarget?.cid ?? ""}
-            />
-
-            {replyTarget && (
-              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-sky-500/10 text-xs text-sky-600 dark:text-sky-400">
-                <span>Membalas @{replyTarget.author}</span>
-                <button
-                  type="button"
-                  onClick={() => setReplyTarget(null)}
-                  className="underline"
-                >
-                  Batal
-                </button>
-              </div>
-            )}
-
-            <textarea
-              name="text"
-              rows={4}
-              maxLength={300}
-              value={postText}
-              onChange={(e) => setPostText(e.target.value)}
-              placeholder="Apa yang sedang dipikirkan? Langsung tampil realtime di beranda..."
-              className="w-full p-3.5 text-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:border-sky-500"
-            />
-
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-neutral-400">
-                {postText.length}/300
-              </span>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-4 py-2 text-sm font-medium rounded-xl bg-sky-500 text-white hover:bg-sky-600 disabled:opacity-50 transition-colors"
-              >
-                {isSubmitting ? "Mengirim..." : "Post ke Bluesky"}
-              </button>
-            </div>
-          </Form>
-        )}
-
-        {/* Tab 2: Leaflet Writing */}
-        {activeTab === "leaflet" && (
-          <Form
-            method="post"
-            className="space-y-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/60 p-5"
-          >
-            <input type="hidden" name="intent" value="leaflet" />
-            <input type="hidden" name="pin" value={pin} />
-
-            <input
-              type="text"
-              name="title"
-              placeholder="Judul tulisan"
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:border-sky-500"
-            />
-            <input
-              type="text"
-              name="description"
-              placeholder="Ringkasan singkat"
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:border-sky-500"
-            />
-            <textarea
-              name="content"
-              rows={8}
-              placeholder="Isi tulisan (Markdown)..."
-              className="w-full p-3.5 text-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:border-sky-500"
-            />
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-4 py-2 text-sm font-medium rounded-xl bg-sky-500 text-white hover:bg-sky-600 disabled:opacity-50 transition-colors"
-              >
-                {isSubmitting ? "Menerbitkan..." : "Terbitkan ke Leaflet"}
-              </button>
-            </div>
-          </Form>
-        )}
-
-        {/* Tab 3: Zeens Photo */}
-        {activeTab === "zeens" && (
-          <Form
-            method="post"
-            encType="multipart/form-data"
-            className="space-y-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/60 p-5"
-          >
-            <input type="hidden" name="intent" value="zeens" />
-            <input type="hidden" name="pin" value={pin} />
-
-            <input
-              type="file"
-              name="photo"
-              accept="image/*"
-              className="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-sky-500/10 file:text-sky-600"
-            />
-            <input
-              type="text"
-              name="alt"
-              placeholder="Deskripsi foto (alt text)"
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:border-sky-500"
-            />
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-4 py-2 text-sm font-medium rounded-xl bg-sky-500 text-white hover:bg-sky-600 disabled:opacity-50 transition-colors"
-              >
-                {isSubmitting ? "Mengunggah..." : "Unggah ke Zeens"}
-              </button>
-            </div>
-          </Form>
-        )}
-
-        {/* Tab 4: Bluesky Inbox */}
-        {activeTab === "inbox" && (
-          <div className="space-y-3">
-            {notifications.length === 0 ? (
-              <p className="text-sm text-neutral-500 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800">
-                Belum ada notifikasi Bluesky terbaru.
-              </p>
-            ) : (
-              notifications.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/60"
-                >
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-medium">
-                      {item.authorName}{" "}
-                      <span className="text-neutral-400">
-                        (@{item.authorHandle}) • {item.reason}
-                      </span>
-                    </span>
-                    {(item.reason === "reply" || item.reason === "mention") && (
-                      <button
-                        type="button"
-                        onClick={() => handleQuickReply(item)}
-                        className="text-sky-500 hover:underline font-medium"
-                      >
-                        Balas
-                      </button>
-                    )}
-                  </div>
-                  {item.text && (
-                    <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1">
-                      {item.text}
-                    </p>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
+            🔔 Aktifkan Notif
+          </button>
         )}
       </div>
+
+      {/* PIN Bar */}
+      <div style={{marginBottom: '16px'}}>
+        <input
+          type="password"
+          value={pin}
+          onChange={e => handlePinChange(e.target.value)}
+          placeholder="PIN Studio (opsional jika STUDIO_SECRET diset)"
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            borderRadius: '10px',
+            border: '1px solid #26262b',
+            backgroundColor: '#111113',
+            color: '#f0f0f0',
+            padding: '10px 12px',
+            fontSize: '13px',
+            outline: 'none',
+          }}
+        />
+      </div>
+
+      {/* Tabs */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(4, 1fr)',
+          gap: '6px',
+          backgroundColor: '#111113',
+          border: '1px solid #26262b',
+          borderRadius: '12px',
+          padding: '4px',
+          marginBottom: '20px',
+        }}
+      >
+        {(
+          [
+            ['bluesky', 'Bluesky'],
+            ['leaflet', 'Leaflet'],
+            ['zeen', 'Zeen'],
+            ['inbox', `Inbox${unread > 0 ? ` (${unread})` : ''}`],
+          ] as [Tab, string][]
+        ).map(([id, label]) => {
+          const active = tab === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              style={{
+                borderRadius: '8px',
+                padding: '8px 4px',
+                fontSize: '12px',
+                fontWeight: 600,
+                border: 'none',
+                backgroundColor: active ? '#4a9eff' : 'transparent',
+                color: active ? '#ffffff' : '#8b8b93',
+                cursor: 'pointer',
+              }}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Feedback Banner */}
+      {actionData && (
+        <div
+          style={{
+            marginBottom: '16px',
+            borderRadius: '12px',
+            border: `1px solid ${actionData.ok ? '#14532d' : '#7f1d1d'}`,
+            backgroundColor: actionData.ok ? '#052e16' : '#450a0a',
+            color: actionData.ok ? '#86efac' : '#fca5a5',
+            padding: '12px 14px',
+            fontSize: '12px',
+          }}
+        >
+          {actionData.ok ? (
+            <div>
+              <strong>Berhasil dipublikasikan!</strong>
+              {actionData.res?.threadsError && (
+                <div style={{marginTop: '4px', color: '#fde047'}}>
+                  Threads warning: {actionData.res.threadsError}
+                </div>
+              )}
+              {actionData.res?.xError && (
+                <div style={{marginTop: '4px', color: '#fde047'}}>
+                  X warning: {actionData.res.xError}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div>Error: {actionData.error}</div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 1: BLUESKY + CROSSPOST */}
+      {tab === 'bluesky' && (
+        <form
+          onSubmit={submitForm}
+          style={{
+            backgroundColor: '#111113',
+            border: '1px solid #26262b',
+            borderRadius: '16px',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+          }}
+        >
+          <input type="hidden" name="intent" value="bluesky" />
+          <textarea
+            name="text"
+            rows={4}
+            maxLength={300}
+            required
+            value={bskyText}
+            onChange={e => setBskyText(e.target.value)}
+            placeholder="Apa yang sedang dipikirkan? Tulis catatan singkat..."
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: '12px',
+              border: '1px solid #26262b',
+              backgroundColor: '#0a0a0c',
+              color: '#f0f0f0',
+              padding: '12px',
+              fontSize: '14px',
+              lineHeight: 1.5,
+              resize: 'vertical',
+              outline: 'none',
+            }}
+          />
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              fontSize: '12px',
+              color: '#8b8b93',
+            }}
+          >
+            <label style={{cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px'}}>
+              <span>📷 Lampirkan gambar</span>
+              <input ref={fileRef} type="file" name="images" accept="image/*" multiple style={{display: 'none'}} />
+            </label>
+            <span>{bskyText.length}/300</span>
+          </div>
+
+          <div
+            style={{
+              borderTop: '1px solid #1e1e22',
+              paddingTop: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              fontSize: '12px',
+              color: '#d4d4d8',
+            }}
+          >
+            <label style={{display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer'}}>
+              <input
+                type="checkbox"
+                name="crossThreads"
+                checked={crossThreads}
+                onChange={e => setCrossThreads(e.target.checked)}
+                disabled={!hasThreads}
+              />
+              <span>
+                Cross-post ke Threads {!hasThreads && <span style={{color: '#71717a'}}>(token belum diset)</span>}
+              </span>
+            </label>
+            <label style={{display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer'}}>
+              <input
+                type="checkbox"
+                name="crossX"
+                checked={crossX}
+                onChange={e => setCrossX(e.target.checked)}
+                disabled={!hasX}
+              />
+              <span>
+                Cross-post ke X {!hasX && <span style={{color: '#71717a'}}>(API key belum diset)</span>}
+              </span>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy || !bskyText.trim()}
+            style={{
+              width: '100%',
+              borderRadius: '12px',
+              border: 'none',
+              backgroundColor: busy || !bskyText.trim() ? '#27272a' : '#4a9eff',
+              color: busy || !bskyText.trim() ? '#71717a' : '#ffffff',
+              padding: '11px',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: busy || !bskyText.trim() ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {busy ? 'Mengirim...' : 'Post ke Bluesky'}
+          </button>
+        </form>
+      )}
+
+      {/* TAB 2: LEAFLET ARTICLE */}
+      {tab === 'leaflet' && (
+        <form
+          onSubmit={submitForm}
+          style={{
+            backgroundColor: '#111113',
+            border: '1px solid #26262b',
+            borderRadius: '16px',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <input type="hidden" name="intent" value="leaflet" />
+          <input
+            type="text"
+            name="title"
+            required
+            placeholder="Judul tulisan..."
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: '12px',
+              border: '1px solid #26262b',
+              backgroundColor: '#0a0a0c',
+              color: '#f0f0f0',
+              padding: '10px 12px',
+              fontSize: '14px',
+              fontWeight: 600,
+              outline: 'none',
+            }}
+          />
+          <input
+            type="text"
+            name="subtitle"
+            placeholder="Subjudul / ringkasan singkat (opsional)"
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: '12px',
+              border: '1px solid #26262b',
+              backgroundColor: '#0a0a0c',
+              color: '#f0f0f0',
+              padding: '10px 12px',
+              fontSize: '12px',
+              outline: 'none',
+            }}
+          />
+          <textarea
+            name="body"
+            rows={10}
+            required
+            placeholder="Tulis artikel di sini... (mendukung # Heading dan > Quote)"
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: '12px',
+              border: '1px solid #26262b',
+              backgroundColor: '#0a0a0c',
+              color: '#f0f0f0',
+              padding: '12px',
+              fontSize: '14px',
+              lineHeight: 1.6,
+              resize: 'vertical',
+              outline: 'none',
+            }}
+          />
+          <input
+            type="text"
+            name="tags"
+            placeholder="Tag dipisah koma, misal: kopi, catatan, pendidikan"
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: '12px',
+              border: '1px solid #26262b',
+              backgroundColor: '#0a0a0c',
+              color: '#f0f0f0',
+              padding: '10px 12px',
+              fontSize: '12px',
+              outline: 'none',
+            }}
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            style={{
+              width: '100%',
+              borderRadius: '12px',
+              border: 'none',
+              backgroundColor: busy ? '#27272a' : '#4a9eff',
+              color: busy ? '#71717a' : '#ffffff',
+              padding: '11px',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: busy ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {busy ? 'Menerbitkan...' : 'Publish ke Leaflet (Writing)'}
+          </button>
+        </form>
+      )}
+
+      {/* TAB 3: ZEEN GALLERY UPLOAD */}
+      {tab === 'zeen' && (
+        <form
+          onSubmit={submitForm}
+          style={{
+            backgroundColor: '#111113',
+            border: '1px solid #26262b',
+            borderRadius: '16px',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <input type="hidden" name="intent" value="zeen" />
+          <div
+            style={{
+              borderRadius: '12px',
+              border: '1px dashed #2e2e34',
+              backgroundColor: '#0a0a0c',
+              padding: '24px 16px',
+              textAlign: 'center',
+            }}
+          >
+            <input
+              ref={photoRef}
+              type="file"
+              name="photos"
+              accept="image/*"
+              multiple
+              required
+              style={{fontSize: '12px', color: '#d4d4d8'}}
+            />
+            <p style={{fontSize: '11px', color: '#71717a', margin: '8px 0 0'}}>
+              Pilih hingga 4 foto. Otomatis muncul di halaman Gallery mutho.my.id.
+            </p>
+          </div>
+          <textarea
+            name="caption"
+            rows={3}
+            placeholder="Caption foto..."
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: '12px',
+              border: '1px solid #26262b',
+              backgroundColor: '#0a0a0c',
+              color: '#f0f0f0',
+              padding: '12px',
+              fontSize: '14px',
+              resize: 'vertical',
+              outline: 'none',
+            }}
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            style={{
+              width: '100%',
+              borderRadius: '12px',
+              border: 'none',
+              backgroundColor: busy ? '#27272a' : '#4a9eff',
+              color: busy ? '#71717a' : '#ffffff',
+              padding: '11px',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: busy ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {busy ? 'Mengunggah...' : 'Upload ke Zeen (Gallery)'}
+          </button>
+        </form>
+      )}
+
+      {/* TAB 4: UNIFIED INBOX */}
+      {tab === 'inbox' && (
+        <div style={{display: 'flex', flexDirection: 'column', gap: '10px'}}>
+          {notifications.length === 0 ? (
+            <div
+              style={{
+                borderRadius: '16px',
+                border: '1px solid #26262b',
+                backgroundColor: '#111113',
+                padding: '24px',
+                textAlign: 'center',
+                fontSize: '13px',
+                color: '#8b8b93',
+              }}
+            >
+              Belum ada notifikasi terbaru dari Bluesky maupun Threads.
+            </div>
+          ) : (
+            notifications.map((n: any) => (
+              <div
+                key={n.id}
+                style={{
+                  borderRadius: '12px',
+                  border: '1px solid #26262b',
+                  backgroundColor: '#111113',
+                  padding: '12px 14px',
+                  fontSize: '13px',
+                }}
+              >
+                <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px'}}>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      color: n.source === 'bluesky' ? '#60a5fa' : '#d4d4d8',
+                    }}
+                  >
+                    {n.source === 'bluesky' ? 'Bluesky' : 'Threads'} · {n.reason}
+                  </span>
+                  <span style={{fontSize: '11px', color: '#71717a'}}>
+                    {new Date(n.createdAt).toLocaleString('id-ID', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+                <div style={{color: '#f0f0f0', fontWeight: 500}}>{n.author}</div>
+                {n.text && <p style={{color: '#a1a1aa', fontSize: '12px', margin: '4px 0 0'}}>{n.text}</p>}
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </div>
-  );
+  )
 }
