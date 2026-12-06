@@ -1,5 +1,5 @@
 import {json, ActionFunctionArgs, LoaderFunctionArgs, MetaFunction} from '@remix-run/node'
-import {Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator} from '@remix-run/react'
+import {Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator, useSearchParams} from '@remix-run/react'
 import {useEffect, useRef, useState} from 'react'
 import {
   fetchUnifiedNotifications,
@@ -183,14 +183,48 @@ export default function StudioPage() {
   const revalidator = useRevalidator()
   const isSubmitting = navigation.state === 'submitting'
 
-  const [tab, setTab] = useState<'status' | 'photo' | 'writing' | 'inbox'>('status')
-  const [inboxFilter, setInboxFilter] = useState<'all' | 'bluesky' | 'threads'>('all')
-  const [openReplyId, setOpenReplyId] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
+  const initialTabParam = searchParams.get('tab')
+  const initialFilterParam = searchParams.get('filter')
+  const initialReplyParam = searchParams.get('reply')
+
+  const [tab, setTab] = useState<'status' | 'photo' | 'writing' | 'inbox'>(
+    initialTabParam === 'inbox' || initialTabParam === 'photo' || initialTabParam === 'writing'
+      ? initialTabParam
+      : 'status',
+  )
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'bluesky' | 'threads'>(
+    initialFilterParam === 'threads' || initialFilterParam === 'bluesky'
+      ? initialFilterParam
+      : 'all',
+  )
+  const [openReplyId, setOpenReplyId] = useState<string | null>(initialReplyParam)
+  const [highlightedId, setHighlightedId] = useState<string | null>(initialReplyParam)
   const [statusText, setStatusText] = useState('')
   const [statusPreviews, setStatusPreviews] = useState<string[]>([])
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([])
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
   const prevTopNotifId = useRef<string | null>(inbox.items[0]?.id ?? null)
+
+  // Sinkronkan URL deep-link dari notifikasi Discord (?tab=inbox&filter=threads&reply=...)
+  useEffect(() => {
+    const t = searchParams.get('tab')
+    const f = searchParams.get('filter')
+    const r = searchParams.get('reply')
+    if (t === 'inbox' || t === 'photo' || t === 'writing' || t === 'status') {
+      setTab(t)
+    }
+    if (f === 'threads' || f === 'bluesky' || f === 'all') {
+      setInboxFilter(f)
+    }
+    if (r) {
+      setOpenReplyId(r)
+      setHighlightedId(r)
+      setTimeout(() => {
+        document.getElementById(`notif-${r}`)?.scrollIntoView({behavior: 'smooth', block: 'center'})
+      }, 150)
+    }
+  }, [searchParams])
 
   useEffect(() => {
     if (actionData?.ok) {
@@ -746,7 +780,10 @@ export default function StudioPage() {
               {filteredNotifs.map(item => (
                 <div
                   key={item.id}
-                  className={`rounded-2xl border p-4 space-y-3 ${
+                  id={`notif-${item.id}`}
+                  className={`rounded-2xl border p-4 space-y-3 transition-shadow ${
+                    highlightedId === item.id ? 'ring-1 ring-[#4a9eff]' : ''
+                  } ${
                     item.isRead
                       ? 'border-[#1d1d1d] bg-[#111]'
                       : 'border-[#1e3a5f] bg-[#12161d]'
