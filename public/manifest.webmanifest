@@ -1,0 +1,17 @@
+{
+  "name": "Mutho Studio",
+  "short_name": "Studio",
+  "description": "Personal ATProto, Zeens, & Leaflet publishing studio",
+  "start_url": "/studio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}
