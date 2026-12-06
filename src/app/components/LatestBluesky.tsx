@@ -1,21 +1,19 @@
-"use client";
-
 import { useEffect, useState, useCallback } from "react";
 
-interface BlueskyImage {
+export interface BlueskyImage {
   thumb: string;
   fullsize: string;
   alt: string;
 }
 
-interface BlueskyExternal {
+export interface BlueskyExternal {
   uri: string;
   title: string;
   description: string;
   thumb?: string;
 }
 
-interface BlueskyPost {
+export interface BlueskyPost {
   uri: string;
   cid: string;
   author: {
@@ -68,7 +66,13 @@ interface JetstreamEvent {
   };
 }
 
-const HANDLE = "mutho.my.id";
+interface LatestBlueskyProps {
+  limit?: number;
+  initialPosts?: BlueskyPost[];
+  handle?: string;
+}
+
+const DEFAULT_HANDLE = "mutho.my.id";
 const FALLBACK_POLL_MS = 60_000;
 
 function formatRelativeTime(dateString: string): string {
@@ -86,17 +90,23 @@ function formatRelativeTime(dateString: string): string {
   });
 }
 
-export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
-  const [posts, setPosts] = useState<BlueskyPost[]>([]);
-  const [did, setDid] = useState<string | null>(null);
+export default function LatestBluesky({
+  limit = 3,
+  initialPosts = [],
+  handle = DEFAULT_HANDLE,
+}: LatestBlueskyProps) {
+  const [posts, setPosts] = useState<BlueskyPost[]>(initialPosts);
+  const [did, setDid] = useState<string | null>(
+    initialPosts[0]?.author?.did ?? null
+  );
   const [isLive, setIsLive] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialPosts.length === 0);
   const [error, setError] = useState(false);
 
   const fetchPosts = useCallback(async () => {
     try {
       const url = `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(
-        HANDLE
+        handle
       )}&limit=${limit + 6}&filter=posts_no_replies`;
 
       const res = await fetch(url, { cache: "no-store" });
@@ -118,7 +128,7 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
       } else {
         const resolveRes = await fetch(
           `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(
-            HANDLE
+            handle
           )}`
         );
         if (resolveRes.ok) {
@@ -127,20 +137,20 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
         }
       }
     } catch {
-      setError(true);
+      if (posts.length === 0) {
+        setError(true);
+      }
     } finally {
       setLoading(false);
     }
-  }, [limit]);
+  }, [handle, limit, posts.length]);
 
-  // Initial fetch + polling cadangan tiap 60 detik
   useEffect(() => {
     fetchPosts();
     const interval = setInterval(fetchPosts, FALLBACK_POLL_MS);
     return () => clearInterval(interval);
   }, [fetchPosts]);
 
-  // Koneksi Realtime via Bluesky Jetstream WebSocket
   useEffect(() => {
     if (!did || typeof window === "undefined") return;
 
@@ -170,7 +180,6 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
 
             if (isNewRootPost || isDeletedPost) {
               if (syncTimeout) clearTimeout(syncTimeout);
-              // Beri jeda 1 detik agar AppView Bluesky selesai mengindeks post baru
               syncTimeout = setTimeout(() => {
                 fetchPosts();
               }, 1000);
@@ -191,11 +200,11 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
   }, [did, fetchPosts]);
 
   return (
-    <section className="w-full">
+    <section className="w-full rounded-2xl border border-neutral-200/80 dark:border-neutral-800/80 bg-white/70 dark:bg-neutral-900/50 p-5 backdrop-blur-sm">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-lg font-semibold tracking-tight">
+          <h2 className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
             Latest on Bluesky
           </h2>
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
@@ -208,12 +217,12 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
           </span>
         </div>
         <a
-          href={`https://bsky.app/profile/${HANDLE}`}
+          href={`https://bsky.app/profile/${handle}`}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-neutral-500 hover:text-sky-500 transition-colors"
         >
-          @{HANDLE} ↗
+          @{handle} ↗
         </a>
       </div>
 
@@ -262,11 +271,11 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
                 href={postUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block p-4 rounded-xl border border-neutral-200/80 dark:border-neutral-800/80 bg-white/50 dark:bg-neutral-900/40 hover:border-sky-500/40 transition-all group"
+                className="block p-4 rounded-xl border border-neutral-200/80 dark:border-neutral-800/80 bg-white/60 dark:bg-neutral-950/40 hover:border-sky-500/40 transition-all group"
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300 group-hover:text-sky-500 transition-colors">
-                    {post.author.displayName || HANDLE}
+                    {post.author.displayName || handle}
                   </span>
                   <span className="text-xs text-neutral-400">
                     {formatRelativeTime(post.record.createdAt)}
@@ -279,7 +288,6 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
                   </p>
                 )}
 
-                {/* Lampiran Gambar */}
                 {images && images.length > 0 && (
                   <div
                     className={`mt-3 grid gap-2 ${
@@ -287,7 +295,6 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
                     }`}
                   >
                     {images.map((img, idx) => (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         key={idx}
                         src={img.thumb}
@@ -299,7 +306,6 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
                   </div>
                 )}
 
-                {/* Link Preview Card */}
                 {external && (
                   <div className="mt-3 p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50">
                     <p className="text-xs font-medium text-neutral-800 dark:text-neutral-200 line-clamp-1">
@@ -313,7 +319,6 @@ export default function LatestBluesky({ limit = 3 }: { limit?: number }) {
                   </div>
                 )}
 
-                {/* Statistik Interaksi */}
                 <div className="flex items-center gap-4 mt-3 text-xs text-neutral-400">
                   <span>💬 {post.replyCount ?? 0}</span>
                   <span>🔁 {post.repostCount ?? 0}</span>
