@@ -22,6 +22,7 @@ import {VisitBadge} from './components/visit-badge.js'
 export const links: LinksFunction = () => [
   {rel: 'stylesheet', href: styles},
   {rel: 'icon', href: '/favicon.ico'},
+  {rel: 'manifest', href: '/manifest.webmanifest'},
   {rel: 'preconnect', href: 'https://fonts.googleapis.com'},
   {rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous'},
   {href: 'https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap', rel: 'stylesheet'},
@@ -138,6 +139,7 @@ export function Layout({children}: {children: React.ReactNode}) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#0a0a0a" />
         {/* Site-wide social preview defaults — individual routes can still
             override title/description via their own meta() export. */}
         <meta property="og:type" content="website" />
