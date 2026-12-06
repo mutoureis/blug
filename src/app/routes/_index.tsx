@@ -7,7 +7,6 @@ import type {LanyardData} from '../hooks/use-lanyard.js'
 import type {LeafletDocument} from 'src/types'
 import {getDid} from '../../atproto/getDid.js'
 import {NowPlayingWidget, NowPlayingCard} from '../components/now-playing-widget.js'
-import LatestBluesky, {type BlueskyPost} from '../components/LatestBluesky.js'
 import {formatDate} from '../lib/post-utils.js'
 import {VisitBadge} from '../components/visit-badge.js'
 import {ResilientImage} from '../components/resilient-image.js'
@@ -141,28 +140,6 @@ async function fetchLatestPhoto(): Promise<LatestPhoto | null> {
   }
 }
 
-// Postingan Bluesky terbaru (SSR + fallback cache Redis, lalu tersambung realtime via Jetstream di client).
-const getLatestBluesky = () => withLastGood<BlueskyPost[]>('home:latest-bluesky', fetchLatestBluesky)
-
-async function fetchLatestBluesky(): Promise<BlueskyPost[] | null> {
-  try {
-    const res = await fetch(
-      `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(
-        HANDLE,
-      )}&limit=8&filter=posts_no_replies`,
-      {signal: AbortSignal.timeout(3000)},
-    )
-    if (!res.ok) return null
-    const data = (await res.json()) as {feed?: {post: BlueskyPost; reason?: unknown}[]}
-    return (data.feed ?? [])
-      .filter(item => !item.reason)
-      .slice(0, 3)
-      .map(item => item.post)
-  } catch {
-    return null
-  }
-}
-
 // Presence Discord diambil di SERVER lewat REST Lanyard, jadi avatar & status langsung ada di HTML pertama.
 // Dulu avatar baru muncul setelah halaman selesai dimuat + WebSocket tersambung (itu yang terasa lambat).
 // Timeout 1,5 dtk + cache memori 30 dtk supaya beranda tidak ikut tertahan kalau Lanyard lambat.
@@ -182,20 +159,15 @@ async function getPresence(): Promise<LanyardData | null> {
 }
 
 export const loader = async () => {
-  const [post, photo, presence, blueskyPosts] = await Promise.all([
-    getLatestPost(),
-    getLatestPhoto(),
-    getPresence(),
-    getLatestBluesky(),
-  ])
-  return json({post, photo, presence, blueskyPosts: blueskyPosts ?? []})
+  const [post, photo, presence] = await Promise.all([getLatestPost(), getLatestPhoto(), getPresence()])
+  return json({post, photo, presence})
 }
 
 const LANGUAGES = ['Indonesian', 'English', 'Turkish', 'Arabic']
 const INTERESTS = ['coffee', 'manga', 'anime', 'movies', 'books', 'JRPGs', 'philosophy', 'psychology']
 
 export default function About() {
-  const {post, photo, presence, blueskyPosts} = useLoaderData<typeof loader>()
+  const {post, photo, presence} = useLoaderData<typeof loader>()
 
   return (
     <div className="mx-auto w-full max-w-3xl lg:max-w-[1120px] px-6 md:px-14 lg:px-10 pt-8 pb-3 sm:py-12 lg:py-16 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:gap-16 xl:gap-24">
@@ -234,13 +206,10 @@ export default function About() {
         </div>
       </aside>
 
-      {/* ── Kolom kanan: tulisan/foto terbaru + Bluesky realtime + timeline ── */}
+      {/* ── Kolom kanan: tulisan/foto terbaru + timeline ── */}
       <div className="min-w-0 lg:pt-1">
         {/* Dua kartu atas: tulisan terbaru & foto terbaru. Sekaligus jalan pintas ke Writing/Gallery. */}
         <HomeTiles post={post} photo={photo} />
-
-        {/* Update Bluesky realtime (WebSocket Jetstream) */}
-        <LatestBluesky initialPosts={blueskyPosts} limit={3} />
 
         <Section label="Work Experience">
           <WorkItem index={0} company="Teacher" period="2022 — Present" />
