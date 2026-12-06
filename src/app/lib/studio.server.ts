@@ -54,7 +54,9 @@ export async function loginStudio(request: Request, passwordInput: string) {
 
   const session = await sessionStorage.getSession(request.headers.get('Cookie'))
   session.set('authed', true)
-  return redirect('/studio', {
+  const reqUrl = new URL(request.url)
+  const destination = `/studio${reqUrl.search}`
+  return redirect(destination, {
     headers: {
       'Set-Cookie': await sessionStorage.commitSession(session),
     },
