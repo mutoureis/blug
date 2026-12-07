@@ -20,7 +20,7 @@ const sessionStorage = createCookieSessionStorage({
     name: '__mutho_studio',
     httpOnly: true,
     maxAge: 60 * 60 * 24 * 30, // 30 hari
-    path: '/studio',
+    path: '/',
     sameSite: 'lax',
     secrets: [getSessionSecret()],
     secure: process.env.NODE_ENV === 'production',
