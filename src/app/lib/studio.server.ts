@@ -183,8 +183,12 @@ export async function publishSocialStatus(params: {
     }
   }
 
-  const bskyRes = await agent.post(record as any)
-  const rkey = bskyRes.uri.split('/').pop()!
+  const bskyRes = await agent.com.atproto.repo.createRecord({
+    repo: did,
+    collection: 'app.bsky.feed.post',
+    record,
+  })
+  const rkey = bskyRes.data.uri.split('/').pop()!
   const bskyUrl = `https://bsky.app/profile/${identifier}/post/${rkey}`
 
   const result: PublishStatusResult = {bskyUrl}
