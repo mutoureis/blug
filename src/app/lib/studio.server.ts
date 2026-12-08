@@ -221,6 +221,20 @@ export async function publishSocialStatus(params: {
   return result
 }
 
+async function waitForThreadsContainer(creationId: string, accessToken: string) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    const statusUrl = `https://graph.threads.net/v1.0/${creationId}?fields=status,error_message&access_token=${encodeURIComponent(accessToken)}`
+    const res = await fetch(statusUrl)
+    if (!res.ok) continue
+    const data = await res.json()
+    if (data.status === 'FINISHED') return
+    if (data.status === 'ERROR' || data.status === 'EXPIRED') {
+      throw new Error(data.error_message || `Container Threads status: ${data.status}`)
+    }
+  }
+}
+
 async function postToThreads(text: string, imageUrl?: string) {
   const userId = process.env.THREADS_USER_ID
   const accessToken = process.env.THREADS_ACCESS_TOKEN
@@ -248,21 +262,27 @@ async function postToThreads(text: string, imageUrl?: string) {
     throw new Error(createJson?.error?.message || `HTTP ${createRes.status}`)
   }
 
-  if (imageUrl) {
-    await new Promise(resolve => setTimeout(resolve, 1500))
-  }
+  await waitForThreadsContainer(createJson.id, accessToken)
 
-  const publishParams = new URLSearchParams({
-    creation_id: createJson.id,
-    access_token: accessToken,
-  })
-  const publishRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads_publish`, {
-    method: 'POST',
-    body: publishParams,
-  })
-  const publishJson = await publishRes.json()
-  if (!publishRes.ok || !publishJson.id) {
-    throw new Error(publishJson?.error?.message || `HTTP ${publishRes.status}`)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const publishParams = new URLSearchParams({
+      creation_id: createJson.id,
+      access_token: accessToken,
+    })
+    const publishRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads_publish`, {
+      method: 'POST',
+      body: publishParams,
+    })
+    const publishJson = await publishRes.json()
+    if (publishRes.ok && publishJson.id) {
+      return
+    }
+    const errMsg = publishJson?.error?.message || `HTTP ${publishRes.status}`
+    if (attempt === 0 && errMsg.toLowerCase().includes('does not exist')) {
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      continue
+    }
+    throw new Error(errMsg)
   }
 }
 
