@@ -20,7 +20,7 @@ const BASE_DELAY_MS = 600
 
 const FALLBACK_BG: CSSProperties = {
   background:
-    'radial-gradient(circle at 70% 25%, #3a3a3e 0 2px, transparent 2.5px) 0 0 / 10px 10px, linear-gradient(160deg, #26262a, #121214 70%)',
+    'radial-gradient(circle at 70% 25%, var(--n-3a3a3e) 0 2px, transparent 2.5px) 0 0 / 10px 10px, linear-gradient(160deg, var(--n-26262a), var(--n-121214) 70%)',
 }
 
 export function ResilientImage({

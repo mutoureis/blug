@@ -74,7 +74,7 @@ function ArrowOut() {
     <svg
       viewBox="0 0 24 24"
       fill="none"
-      stroke="#4a4a52"
+      stroke="var(--n-4a4a52)"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -111,7 +111,7 @@ const GROUPS: Group[] = [
         href: 'https://open.spotify.com/user/zq8df1jprwpxyiu9mkn691ai8',
         color: '#1ed760',
       },
-      {key: 'steam', label: 'Steam', sub: 'moebatsu', href: 'https://steamcommunity.com/id/moebatsu', color: '#9aa7b8'},
+      {key: 'steam', label: 'Steam', sub: 'moebatsu', href: 'https://steamcommunity.com/id/moebatsu', color: 'var(--n-9aa7b8)'},
     ],
   },
 ]
@@ -123,12 +123,12 @@ const TOTAL_LINKS = GROUPS.reduce((n, g) => n + g.items.length, 0) + 1 // + emai
 function IconBox({name, color, dot}: {name: string; color: string; dot?: string}) {
   return (
     <span
-      className="relative w-10 h-10 rounded-xl bg-[#141416] border border-[#232326] flex items-center justify-center shrink-0"
+      className="relative w-10 h-10 rounded-xl bg-[var(--n-141416)] border border-[var(--n-232326)] flex items-center justify-center shrink-0"
       style={{color}}>
       <Icon name={name} />
       {dot && (
         <span
-          className="absolute -right-[3px] -bottom-[3px] w-[11px] h-[11px] rounded-full border-2 border-[#121214]"
+          className="absolute -right-[3px] -bottom-[3px] w-[11px] h-[11px] rounded-full border-2 border-[var(--n-121214)]"
           style={{background: dot}}
         />
       )}
@@ -142,12 +142,12 @@ function LinkRow({item, index, sub, dot}: {item: Item; index: number; sub?: stri
       href={item.href}
       target="_blank"
       rel="noopener noreferrer"
-      className="social-row flex items-center gap-3.5 rounded-[14px] px-2 py-2.5 min-h-[56px] hover:bg-[rgba(255,255,255,0.05)] active:bg-[rgba(255,255,255,0.07)] transition-colors"
+      className="social-row flex items-center gap-3.5 rounded-[14px] px-2 py-2.5 min-h-[56px] hover:bg-[rgba(var(--ink),0.05)] active:bg-[rgba(var(--ink),0.07)] transition-colors"
       style={{'--i': index} as CSSProperties}>
       <IconBox name={item.key} color={item.color} dot={dot} />
       <span className="min-w-0 flex-1">
-        <span className="block font-mono text-[15px] text-[#f0f0f0]">{item.label}</span>
-        <span className="block font-mono text-[12px] text-[#8b8b93] mt-0.5 truncate">{sub ?? item.sub}</span>
+        <span className="block font-mono text-[15px] text-[var(--n-f0f0f0)]">{item.label}</span>
+        <span className="block font-mono text-[12px] text-[var(--n-8b8b93)] mt-0.5 truncate">{sub ?? item.sub}</span>
       </span>
       <ArrowOut />
     </a>
@@ -234,13 +234,13 @@ export function SocialSheet({open, onClose}: {open: boolean; onClose: () => void
         }}>
         <div className="social-grab" />
         <div className="flex items-baseline justify-between px-1 mb-1">
-          <span className="font-display text-[20px] text-[#f0f0f0]">Find me</span>
-          <span className="font-mono text-[11px] text-[#8b8b93]">{TOTAL_LINKS} links</span>
+          <span className="font-display text-[20px] text-[var(--n-f0f0f0)]">Find me</span>
+          <span className="font-mono text-[11px] text-[var(--n-8b8b93)]">{TOTAL_LINKS} links</span>
         </div>
 
         {GROUPS.map(group => (
           <div key={group.title}>
-            <p className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-[#6c6c74] mt-3.5 mb-1.5 px-1">
+            <p className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-[var(--n-6c6c74)] mt-3.5 mb-1.5 px-1">
               {group.title}
             </p>
             {group.items.map(item => {
@@ -254,16 +254,16 @@ export function SocialSheet({open, onClose}: {open: boolean; onClose: () => void
           </div>
         ))}
 
-        <p className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-[#6c6c74] mt-3.5 mb-1.5 px-1">Contact</p>
+        <p className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-[var(--n-6c6c74)] mt-3.5 mb-1.5 px-1">Contact</p>
         <button
           type="button"
           onClick={openEmail}
-          className="social-row w-full text-left flex items-center gap-3.5 rounded-[14px] px-2 py-2.5 min-h-[56px] hover:bg-[rgba(255,255,255,0.05)] active:bg-[rgba(255,255,255,0.07)] transition-colors"
+          className="social-row w-full text-left flex items-center gap-3.5 rounded-[14px] px-2 py-2.5 min-h-[56px] hover:bg-[rgba(var(--ink),0.05)] active:bg-[rgba(var(--ink),0.07)] transition-colors"
           style={{'--i': rowIndex} as CSSProperties}>
           <IconBox name="email" color="#4a9eff" />
           <span className="min-w-0 flex-1">
-            <span className="block font-mono text-[15px] text-[#f0f0f0]">Email</span>
-            <span className="block font-mono text-[12px] text-[#8b8b93] mt-0.5 truncate" aria-live="polite">
+            <span className="block font-mono text-[15px] text-[var(--n-f0f0f0)]">Email</span>
+            <span className="block font-mono text-[12px] text-[var(--n-8b8b93)] mt-0.5 truncate" aria-live="polite">
               {copied ? 'Email disalin ✓' : EMAIL}
             </span>
           </span>

@@ -27,7 +27,7 @@ declare global {
 }
 
 const inputCls =
-  'w-full rounded-lg bg-[#161616] border border-[#2a2f36] px-3 py-2 font-mono text-[14px] text-[#f0f0f0] placeholder:text-[#666] outline-none focus:border-[#4a9eff] transition-colors'
+  'w-full rounded-lg bg-[var(--n-161616)] border border-[var(--n-2a2f36)] px-3 py-2 font-mono text-[14px] text-[var(--n-f0f0f0)] placeholder:text-[var(--n-666666)] outline-none focus:border-[#4a9eff] transition-colors'
 
 function fmt(iso: string) {
   try {
@@ -187,25 +187,25 @@ export function Comments({postId, postTitle}: {postId: string; postTitle: string
     <div
       key={c.id}
       id={`comment-${c.id}`}
-      className={nested ? 'pl-4 border-l border-[#2a2f36] mt-4' : 'py-5 border-b border-[#1e1e1e]'}
+      className={nested ? 'pl-4 border-l border-[var(--n-2a2f36)] mt-4' : 'py-5 border-b border-[var(--n-1e1e1e)]'}
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-mono text-[14px] text-[#f0f0f0]">{c.name}</span>
+        <span className="font-mono text-[14px] text-[var(--n-f0f0f0)]">{c.name}</span>
         {c.isOwner && (
           <span className="font-mono text-[10px] tracking-[0.1em] uppercase text-[#4a9eff] border border-[#4a9eff]/40 rounded px-1.5 py-px">
             penulis
           </span>
         )}
-        <span className="font-mono text-[12px] text-[#666]">{fmt(c.createdAt)}</span>
+        <span className="font-mono text-[12px] text-[var(--n-666666)]">{fmt(c.createdAt)}</span>
       </div>
-      {nested && c.replyToName && <p className="font-mono text-[12px] text-[#666] mt-1">↳ membalas {c.replyToName}</p>}
-      <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#d8d8d8]">{c.body}</p>
+      {nested && c.replyToName && <p className="font-mono text-[12px] text-[var(--n-666666)] mt-1">↳ membalas {c.replyToName}</p>}
+      <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[var(--n-d8d8d8)]">{c.body}</p>
       <div className="mt-2 flex gap-4 font-mono text-[12px]">
-        <button type="button" onClick={() => setReplyTo(c)} className="text-[#888] hover:text-[#4a9eff] transition-colors">
+        <button type="button" onClick={() => setReplyTo(c)} className="text-[var(--n-888888)] hover:text-[#4a9eff] transition-colors">
           Balas
         </button>
         {me?.isAdmin && (
-          <button type="button" onClick={() => remove(c)} className="text-[#888] hover:text-[#ff6b6b] transition-colors">
+          <button type="button" onClick={() => remove(c)} className="text-[var(--n-888888)] hover:text-[#ff6b6b] transition-colors">
             Hapus
           </button>
         )}
@@ -216,23 +216,23 @@ export function Comments({postId, postTitle}: {postId: string; postTitle: string
 
   return (
     <section aria-label="Komentar" className="font-mono">
-      <h2 className="font-display text-[26px] text-[#f0f0f0] mb-6">{comments.length} komentar</h2>
+      <h2 className="font-display text-[26px] text-[var(--n-f0f0f0)] mb-6">{comments.length} komentar</h2>
 
       {me ? (
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-[#161616] border border-[#2a2f36] px-3 py-2 text-[13px]">
-            <span className="min-w-0 truncate text-[#d8d8d8]">
-              Masuk sebagai <b className="text-[#f0f0f0]">{me.isAdmin ? `${me.name} (penulis)` : me.name}</b>
-              {!me.isAdmin && <span className="text-[#666]"> · {me.email}</span>}
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-[var(--n-161616)] border border-[var(--n-2a2f36)] px-3 py-2 text-[13px]">
+            <span className="min-w-0 truncate text-[var(--n-d8d8d8)]">
+              Masuk sebagai <b className="text-[var(--n-f0f0f0)]">{me.isAdmin ? `${me.name} (penulis)` : me.name}</b>
+              {!me.isAdmin && <span className="text-[var(--n-666666)]"> · {me.email}</span>}
             </span>
-            <button type="button" onClick={logout} className="shrink-0 text-[#888] hover:text-[#f0f0f0]">
+            <button type="button" onClick={logout} className="shrink-0 text-[var(--n-888888)] hover:text-[var(--n-f0f0f0)]">
               Keluar
             </button>
           </div>
           {replyTo && (
-            <div className="flex items-center justify-between rounded-lg bg-[#161616] border border-[#2a2f36] px-3 py-2 text-[13px] text-[#aaa]">
+            <div className="flex items-center justify-between rounded-lg bg-[var(--n-161616)] border border-[var(--n-2a2f36)] px-3 py-2 text-[13px] text-[var(--n-aaaaaa)]">
               <span className="truncate">Membalas {replyTo.name}</span>
-              <button type="button" onClick={() => setReplyTo(null)} className="text-[#888] hover:text-[#f0f0f0] ml-3">
+              <button type="button" onClick={() => setReplyTo(null)} className="text-[var(--n-888888)] hover:text-[var(--n-f0f0f0)] ml-3">
                 Batal
               </button>
             </div>
@@ -246,13 +246,13 @@ export function Comments({postId, postTitle}: {postId: string; postTitle: string
             required
           />
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[12px] text-[#666]">
+            <p className="text-[12px] text-[var(--n-666666)]">
               {!me.isAdmin && 'Email-mu tidak ditampilkan ke publik. '}
               {body.length}/2000
             </p>
             <button
               disabled={busy || body.trim().length < 2}
-              className="rounded-lg bg-[#4a9eff] text-[#0a0a0a] px-5 py-2 text-[14px] disabled:opacity-40 transition-opacity"
+              className="rounded-lg bg-[#4a9eff] text-[var(--n-0a0a0a)] px-5 py-2 text-[14px] disabled:opacity-40 transition-opacity"
             >
               {busy ? 'Mengirim…' : 'Kirim'}
             </button>
@@ -261,23 +261,23 @@ export function Comments({postId, postTitle}: {postId: string; postTitle: string
           {sentNote && <p className="text-[13px] text-[#6bd68a]">{sentNote}</p>}
         </form>
       ) : (
-        <div className="flex flex-col gap-3 rounded-lg bg-[#161616] border border-[#2a2f36] p-4">
+        <div className="flex flex-col gap-3 rounded-lg bg-[var(--n-161616)] border border-[var(--n-2a2f36)] p-4">
           {googleClientId ? (
             <>
-              <p className="text-[13px] text-[#d8d8d8]">Masuk dengan Google untuk berkomentar{replyTo ? ` (membalas ${replyTo.name})` : ''}.</p>
+              <p className="text-[13px] text-[var(--n-d8d8d8)]">Masuk dengan Google untuk berkomentar{replyTo ? ` (membalas ${replyTo.name})` : ''}.</p>
               <div ref={googleBtn} className="min-h-[44px]" />
             </>
           ) : (
-            <p className="text-[13px] text-[#888]">Kolom komentar belum aktif.</p>
+            <p className="text-[13px] text-[var(--n-888888)]">Kolom komentar belum aktif.</p>
           )}
           {formError && <p className="text-[13px] text-[#ff6b6b]">{formError}</p>}
         </div>
       )}
 
       <div className="mt-8">
-        {loading && <p className="text-[13px] text-[#666]">Memuat komentar…</p>}
+        {loading && <p className="text-[13px] text-[var(--n-666666)]">Memuat komentar…</p>}
         {loadError && <p className="text-[13px] text-[#ff6b6b]">{loadError}</p>}
-        {!loading && !loadError && comments.length === 0 && <p className="text-[13px] text-[#666]">Belum ada komentar. Jadilah yang pertama.</p>}
+        {!loading && !loadError && comments.length === 0 && <p className="text-[13px] text-[var(--n-666666)]">Belum ada komentar. Jadilah yang pertama.</p>}
         {roots.map(c => item(c, false))}
       </div>
     </section>

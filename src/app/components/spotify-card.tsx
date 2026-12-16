@@ -75,8 +75,8 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
       href={ytMusicSearchUrl(spotify)}
       target="_blank"
       rel="noopener noreferrer"
-      className={`flex items-center gap-3 rounded-xl border bg-[#111] p-3 transition-colors hover:bg-[#161616] ${
-        live ? 'border-[#4a9eff]/35' : 'border-[#1c1c1c]'
+      className={`flex items-center gap-3 rounded-xl border bg-[var(--n-111111)] p-3 transition-colors hover:bg-[var(--n-161616)] ${
+        live ? 'border-[#4a9eff]/35' : 'border-[var(--n-1c1c1c)]'
       } ${className}`}>
       {spotify.album_art_url ? (
         <img
@@ -86,7 +86,7 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
         />
       ) : (
         <div
-          className="w-14 h-14 rounded-lg shrink-0 flex items-center justify-center text-lg bg-[#1a1a1a] border border-[#262626]"
+          className="w-14 h-14 rounded-lg shrink-0 flex items-center justify-center text-lg bg-[var(--n-1a1a1a)] border border-[var(--n-262626)]"
           aria-hidden="true">
           🎵
         </div>
@@ -94,26 +94,26 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
       <div className="min-w-0 flex-1">
         <div
           className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] uppercase mb-0.5 ${
-            live ? 'text-[#4a9eff]' : 'text-[#8b8b93]'
+            live ? 'text-[#4a9eff]' : 'text-[var(--n-8b8b93)]'
           }`}>
           {live && <EqBars live />}
           {mode === 'paused' && <span aria-hidden="true">❚❚</span>}
           <span className="truncate">{label}</span>
         </div>
-        <div className={`font-mono text-sm truncate ${live ? 'text-[#f0f0f0]' : 'text-[#d4d4da]'}`}>
+        <div className={`font-mono text-sm truncate ${live ? 'text-[var(--n-f0f0f0)]' : 'text-[var(--n-d4d4da)]'}`}>
           {spotify.song}
         </div>
-        <div className="font-mono text-xs text-[#999] truncate">by {spotify.artist}</div>
-        <div className={`font-mono text-xs text-[#666] truncate ${hasBar ? 'mb-1.5' : ''}`}>on {spotify.album}</div>
+        <div className="font-mono text-xs text-[var(--n-999999)] truncate">by {spotify.artist}</div>
+        <div className={`font-mono text-xs text-[var(--n-666666)] truncate ${hasBar ? 'mb-1.5' : ''}`}>on {spotify.album}</div>
         {hasBar && (
           <>
-            <div className="h-1 rounded-full bg-[#242424] overflow-hidden">
+            <div className="h-1 rounded-full bg-[var(--n-242424)] overflow-hidden">
               <div
-                className={`h-full transition-[width] ${mode === 'playing' ? 'bg-[#4a9eff]' : 'bg-[#6b6b73]'}`}
+                className={`h-full transition-[width] ${mode === 'playing' ? 'bg-[#4a9eff]' : 'bg-[var(--n-6b6b73)]'}`}
                 style={{width: `${progress}%`}}
               />
             </div>
-            <div className="flex justify-between font-mono text-[10px] text-[#666] mt-1">
+            <div className="flex justify-between font-mono text-[10px] text-[var(--n-666666)] mt-1">
               <span>{format(elapsed)}</span>
               <span>{format(total)}</span>
             </div>
@@ -142,7 +142,7 @@ export function SpotifyCompactCard({spotify, className = ''}: {spotify: NowPlayi
       href={ytMusicSearchUrl(spotify)}
       target="_blank"
       rel="noopener noreferrer"
-      className={`flex items-center gap-3 rounded-xl border border-[#1e1e1e] bg-[#111111] p-3 transition-colors hover:bg-[#161616] ${className}`}>
+      className={`flex items-center gap-3 rounded-xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] p-3 transition-colors hover:bg-[var(--n-161616)] ${className}`}>
       {spotify.album_art_url ? (
         <img
           src={spotify.album_art_url}
@@ -151,17 +151,17 @@ export function SpotifyCompactCard({spotify, className = ''}: {spotify: NowPlayi
         />
       ) : (
         <div
-          className="w-12 h-12 rounded-lg shrink-0 flex items-center justify-center text-base bg-[#1a1a1a] border border-[#262626]"
+          className="w-12 h-12 rounded-lg shrink-0 flex items-center justify-center text-base bg-[var(--n-1a1a1a)] border border-[var(--n-262626)]"
           aria-hidden="true">
           🎵
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <div className={`font-mono text-[13px] leading-snug line-clamp-2 break-words ${mode === 'playing' ? 'text-[#4a9eff]' : 'text-[#e4e4e7]'}`}>
+        <div className={`font-mono text-[13px] leading-snug line-clamp-2 break-words ${mode === 'playing' ? 'text-[#4a9eff]' : 'text-[var(--n-e4e4e7)]'}`}>
           {spotify.song}
         </div>
-        <div className="font-mono text-[12px] text-[#8b8b93] mt-0.5 truncate">{spotify.artist}</div>
-        {meta && <div className="font-mono text-[10.5px] text-[#5a5a62] mt-0.5">{meta}</div>}
+        <div className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-0.5 truncate">{spotify.artist}</div>
+        {meta && <div className="font-mono text-[10.5px] text-[var(--n-5a5a62)] mt-0.5">{meta}</div>}
       </div>
       {mode === 'playing' && (
         <span className="text-[#4a9eff] shrink-0">
@@ -175,14 +175,14 @@ export function SpotifyCompactCard({spotify, className = ''}: {spotify: NowPlayi
 /** Static "nothing playing" placeholder, so the sidebar slot doesn't just vanish. */
 export function SpotifyIdleCard({className = ''}: {className?: string}) {
   return (
-    <div className={`flex items-center gap-3 rounded-xl border border-[#1e1e1e] bg-[#111111] p-3 ${className}`}>
+    <div className={`flex items-center gap-3 rounded-xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] p-3 ${className}`}>
       <div
         className="w-11 h-11 rounded-lg flex items-center justify-center text-base shrink-0 opacity-50"
         style={{background: 'linear-gradient(135deg, #7c6ff7, #4a9eff)'}}>
         🎵
       </div>
       <div className="min-w-0 flex-1">
-        <div className="font-mono text-sm text-[#666]">Not listening right now</div>
+        <div className="font-mono text-sm text-[var(--n-666666)]">Not listening right now</div>
       </div>
     </div>
   )

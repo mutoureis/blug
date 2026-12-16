@@ -20,7 +20,7 @@ export function NowPlayingWidget({className = ''}: {className?: string}) {
 
   return (
     <div className={className}>
-      <p className="font-mono text-xs tracking-[0.14em] uppercase text-[#666] mb-3">{nowPlayingHeading(track)}</p>
+      <p className="font-mono text-xs tracking-[0.14em] uppercase text-[var(--n-666666)] mb-3">{nowPlayingHeading(track)}</p>
       {status === 'loading' ? (
         <div className="skeleton-line h-[68px] rounded-xl" aria-hidden="true" />
       ) : (

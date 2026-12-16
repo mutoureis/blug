@@ -6,7 +6,7 @@ export function VisitBadge({className = ''}: {className?: string}) {
   if (!counts || counts.unique === 0) return null
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-mono text-[12px] text-[#666] whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1.5 font-mono text-[12px] text-[var(--n-666666)] whitespace-nowrap ${className}`}
       title="Unique visitors">
       <svg
         viewBox="0 0 24 24"
@@ -21,7 +21,7 @@ export function VisitBadge({className = ''}: {className?: string}) {
         <path d="M5 20a7 7 0 0 1 14 0" />
       </svg>
       <span>
-        <span className="text-[#8b8b93]">{counts.unique.toLocaleString('en-US')}</span> visitors
+        <span className="text-[var(--n-8b8b93)]">{counts.unique.toLocaleString('en-US')}</span> visitors
       </span>
     </span>
   )
