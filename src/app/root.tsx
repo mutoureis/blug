@@ -135,7 +135,7 @@ export function Layout({children}: {children: React.ReactNode}) {
   }, [isMainPage, contactOpen, currentIndex, navigate])
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -146,12 +146,13 @@ export function Layout({children}: {children: React.ReactNode}) {
         <meta property="og:site_name" content="mutho." />
         <meta property="og:image" content="https://www.mutho.my.id/og-image.png" />
         <meta name="twitter:card" content="summary_large_image" />
+        <script dangerouslySetInnerHTML={{__html: `try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}`}} />
         <Meta />
         <Links />
         <script async src="https://embed.bsky.app/static/embed.js" />
       </head>
       <body
-        className="flex flex-col min-h-screen bg-[#0a0a0a] text-[#f0f0f0] antialiased font-sans pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+        className="flex flex-col min-h-screen bg-[var(--n-0a0a0a)] text-[var(--n-f0f0f0)] antialiased font-sans pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
         {/* Ambient gradient mesh, sits below the existing film-grain layer (tailwind.css body::before) */}
         <div className="bg-mesh" aria-hidden="true" />
 
@@ -161,36 +162,39 @@ export function Layout({children}: {children: React.ReactNode}) {
         <div className="flex flex-col flex-1">
           {/* NAV — cuma dipakai di desktop, karena mobile udah dihandle pill bawah */}
           <header
-            className="hidden sm:block sticky top-0 z-50 border-b border-[#1a1a1a]"
-            style={{background: 'rgba(10,10,10,0.8)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
+            className="hidden sm:block sticky top-0 z-50 border-b border-[var(--n-1a1a1a)]"
+            style={{background: 'rgba(var(--paper),0.8)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
 
             {/* Lebar & padding sama persis dengan konten halaman (max 1120px) supaya brand/visitor sejajar dengan isi */}
             <div className="mx-auto w-full max-w-[1120px] px-6 md:px-14 lg:px-10 h-16 flex items-center justify-between">
 
               {/* ── Kiri: Brand ── */}
               <Link to="/" prefetch="intent" className="flex flex-1 items-center gap-2 group sm:gap-2.5">
-                <span className="font-display text-[20px] lg:text-[22px] text-[#f0f0f0] hidden sm:inline tracking-[-0.01em]">
+                <span className="font-display text-[20px] lg:text-[22px] text-[var(--n-f0f0f0)] hidden sm:inline tracking-[-0.01em]">
                   mutho<span className="text-[#4a9eff]">.</span>my<span className="text-[#4a9eff]">.</span>id
                 </span>
               </Link>
 
               {/* ── Desktop: pill nav nempel di header ── */}
-              <nav className="hidden sm:flex items-center gap-1 rounded-full p-1 border border-[#1f1f1f]"
-                style={{background: 'rgba(255,255,255,0.03)'}}>
+              <nav className="hidden sm:flex items-center gap-1 rounded-full p-1 border border-[var(--n-1f1f1f)]"
+                style={{background: 'rgba(var(--ink),0.03)'}}>
                 {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
               </nav>
 
               {/* ── Kanan: jumlah pengunjung (desktop). Di HP badge-nya ada di halaman beranda. ── */}
               <div className="flex flex-1 justify-end">
+                <ThemeButton />
                 <VisitBadge />
               </div>
             </div>
           </header>
 
+          <ThemeButton className="sm:hidden absolute top-3 left-4 z-40" />
+
           {/* ── Mobile: pill nav ngambang di bawah layar ── */}
           <nav className="sm:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50
-            flex items-center gap-1 rounded-full p-1 border border-[#242424] shadow-2xl shadow-black/50"
-            style={{background: 'rgba(18,18,18,0.9)', backdropFilter: 'blur(16px)'}}>
+            flex items-center gap-1 rounded-full p-1 border border-[var(--n-242424)] shadow-2xl shadow-black/50"
+            style={{background: 'rgba(var(--paper),0.9)', backdropFilter: 'blur(16px)'}}>
             {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
           </nav>
 
@@ -225,6 +229,21 @@ export function Layout({children}: {children: React.ReactNode}) {
         `}} />
       </body>
     </html>
+  )
+}
+
+function ThemeButton({className = ''}: {className?: string}) {
+  const toggle = () => {
+    const el = document.documentElement
+    el.dataset.theme = el.dataset.theme === 'light' ? 'dark' : 'light'
+    try {
+      localStorage.setItem('theme', el.dataset.theme)
+    } catch {}
+  }
+  return (
+    <button type="button" onClick={toggle} aria-label="Ganti tema terang/gelap" className={`mr-3 text-[20px] leading-none text-[var(--n-8b8b93)] ${className}`}>
+      ◐
+    </button>
   )
 }
 
@@ -290,7 +309,7 @@ function PillNavItem({item}: {item: NavItemDef}) {
   const inner = (
     // Mobile: ikon di atas label (pill bawah). Desktop (sm+): ikon & label sebaris, label 13px supaya nyaman dibaca.
     <div className={`flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-full transition-colors sm:flex-row sm:gap-2 sm:px-4 sm:py-2 ${
-      item.selected ? 'bg-white/[0.08] text-[#f0f0f0]' : 'text-[#666] hover:text-[#aaa]'
+      item.selected ? 'bg-white/[0.08] text-[var(--n-f0f0f0)]' : 'text-[var(--n-666666)] hover:text-[var(--n-aaaaaa)]'
     }`}>
       <NavIcon name={item.icon} className={`w-[19px] h-[19px] sm:w-[17px] sm:h-[17px] ${item.selected ? 'text-[#4a9eff]' : ''}`} />
       <span className="font-mono text-[10px] sm:text-[13px] tracking-[0.04em] leading-none">{item.label}</span>
@@ -310,17 +329,17 @@ export function ErrorBoundary() {
   const error = useRouteError()
   console.error(error)
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
       </head>
-      <body className="bg-[#0a0a0a] text-[#f0f0f0] antialiased font-sans">
+      <body className="bg-[var(--n-0a0a0a)] text-[var(--n-f0f0f0)] antialiased font-sans">
         <div className="container mx-auto pt-10 md:pt-20 pb-20 text-center">
-          <p className="font-mono text-[13px] tracking-[0.12em] uppercase text-[#555] mb-6">Error</p>
-          <h1 className="font-display text-5xl md:text-7xl text-[#f0f0f0]">Something broke.</h1>
+          <p className="font-mono text-[13px] tracking-[0.12em] uppercase text-[var(--n-555555)] mb-6">Error</p>
+          <h1 className="font-display text-5xl md:text-7xl text-[var(--n-f0f0f0)]">Something broke.</h1>
           <div className="p-10 flex justify-center">
             <img src="/monkey.jpg" alt="Monkey muppet meme" className="rounded-lg shadow-2xl shadow-black/40 max-w-sm" />
           </div>

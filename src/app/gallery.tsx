@@ -214,8 +214,8 @@ function renderLightboxContent(
 function GalleryThumb({images, title, onPhotoClick, eager = false}: {images: ImageItem[]; title: string; onPhotoClick: (i: number) => void; eager?: boolean}) {
   if (images.length === 0) {
     return (
-      <div className="w-full h-40 bg-[#1a1a1a] flex items-center justify-center">
-        <span className="font-mono text-[16px] text-[#444]">no photo</span>
+      <div className="w-full h-40 bg-[var(--n-1a1a1a)] flex items-center justify-center">
+        <span className="font-mono text-[16px] text-[var(--n-444444)]">no photo</span>
       </div>
     )
   }
@@ -230,7 +230,7 @@ function GalleryThumb({images, title, onPhotoClick, eager = false}: {images: Ima
   }
   if (images.length === 2) {
     return (
-      <div className="grid grid-cols-2 gap-px bg-[#1a1a1a] overflow-hidden">
+      <div className="grid grid-cols-2 gap-px bg-[var(--n-1a1a1a)] overflow-hidden">
         {images.map((img, i) => (
           <div key={i} className="relative h-40 overflow-hidden cursor-zoom-in" onClick={e => { e.preventDefault(); onPhotoClick(i) }}>
             <img src={img.thumb} alt={`${title} ${i + 1}`} loading={eager ? 'eager' : 'lazy'} className="absolute inset-0 w-full h-full object-cover" />
@@ -241,7 +241,7 @@ function GalleryThumb({images, title, onPhotoClick, eager = false}: {images: Ima
   }
   const [first, ...rest] = images
   return (
-    <div className="flex flex-col gap-px bg-[#1a1a1a] overflow-hidden">
+    <div className="flex flex-col gap-px bg-[var(--n-1a1a1a)] overflow-hidden">
       <div className="relative h-44 cursor-zoom-in" onClick={e => { e.preventDefault(); onPhotoClick(0) }}>
         <img src={first.thumb} alt={title} loading={eager ? 'eager' : 'lazy'} className="absolute inset-0 w-full h-full object-cover" />
       </div>
@@ -269,19 +269,19 @@ export default function Gallery() {
     <div className="flex" style={{minHeight: 'calc(100vh - 52px - 48px)'}}>
 
       {/* ── Left Sidebar: Contact (sticky) ── */}
-      <aside className="hidden lg:flex flex-col w-[220px] shrink-0 border-r border-[#1e1e1e] px-5 py-6 sticky top-[52px] self-start h-[calc(100vh-52px)] overflow-y-auto">
-        <p className="font-mono text-[12px] tracking-[0.14em] uppercase text-[#aaaaaa] mb-3">Contact</p>
+      <aside className="hidden lg:flex flex-col w-[220px] shrink-0 border-r border-[var(--n-1e1e1e)] px-5 py-6 sticky top-[52px] self-start h-[calc(100vh-52px)] overflow-y-auto">
+        <p className="font-mono text-[12px] tracking-[0.14em] uppercase text-[var(--n-aaaaaa)] mb-3">Contact</p>
         {SOCIALS.map(({icon, label, href}) => (
           <a
             key={label}
             href={href}
             target={href.startsWith('mailto') ? undefined : '_blank'}
             rel="noopener noreferrer"
-            className="flex items-center gap-2 py-2.5 border-b border-[#1a1a1a] last:border-0 group">
-            <div className="w-[22px] h-[22px] rounded bg-[#1a1a1a] flex items-center justify-center text-[12px] shrink-0">
+            className="flex items-center gap-2 py-2.5 border-b border-[var(--n-1a1a1a)] last:border-0 group">
+            <div className="w-[22px] h-[22px] rounded bg-[var(--n-1a1a1a)] flex items-center justify-center text-[12px] shrink-0">
               {icon}
             </div>
-            <span className="font-mono text-[14px] text-[#cccccc] group-hover:text-white transition-colors truncate">
+            <span className="font-mono text-[14px] text-[var(--n-cccccc)] group-hover:text-white transition-colors truncate">
               {label}
             </span>
           </a>
@@ -295,12 +295,12 @@ export default function Gallery() {
         )}
 
         <header className="mb-8">
-          <h1 className="font-display text-[42px] md:text-[46px] text-[#f0f0f0] tracking-[-0.02em]">Gallery</h1>
-          <p className="font-mono text-[17px] text-[#aaaaaa] mt-2">Just dropping some memories here.</p>
+          <h1 className="font-display text-[42px] md:text-[46px] text-[var(--n-f0f0f0)] tracking-[-0.02em]">Gallery</h1>
+          <p className="font-mono text-[17px] text-[var(--n-aaaaaa)] mt-2">Just dropping some memories here.</p>
         </header>
 
         {galleries.length === 0 ? (
-          <p className="font-mono text-[19px] text-[#555]">Belum ada gallery.</p>
+          <p className="font-mono text-[19px] text-[var(--n-555555)]">Belum ada gallery.</p>
         ) : (
           <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 space-y-4">
             {galleries.map((gallery: any, index: number) => {
@@ -308,7 +308,7 @@ export default function Gallery() {
               const rkey  = gallery.uri.split('/').pop()
               return (
                 <div key={gallery.uri}
-                  className="break-inside-avoid border border-[#1e1e1e] rounded-md overflow-hidden bg-[#0f0f0f] hover:border-[#2a2a2a] transition-colors group">
+                  className="break-inside-avoid border border-[var(--n-1e1e1e)] rounded-md overflow-hidden bg-[var(--n-0f0f0f)] hover:border-[var(--n-2a2a2a)] transition-colors group">
                   <GalleryThumb
                     images={gallery.images}
                     title={value.title ?? 'Gallery'}
@@ -317,20 +317,20 @@ export default function Gallery() {
                   />
                   <a href={`https://grain.social/profile/${did}/gallery/${rkey}`} target="_blank" rel="noopener noreferrer"
                     className="block px-4 py-3">
-                    <h2 className="font-display text-[24px] text-[#f0f0f0] group-hover:text-[#4a9eff] transition-colors leading-snug">
+                    <h2 className="font-display text-[24px] text-[var(--n-f0f0f0)] group-hover:text-[#4a9eff] transition-colors leading-snug">
                       {value.title ?? 'Untitled'}
                     </h2>
                     {value.address?.locality && (
-                      <p className="font-mono text-[13px] text-[#aaaaaa] mt-0.5">
+                      <p className="font-mono text-[13px] text-[var(--n-aaaaaa)] mt-0.5">
                         {value.address.locality}{value.address.region ? `, ${value.address.region}` : ''}
                       </p>
                     )}
                     <div className="flex items-center justify-between mt-2">
-                      <p className="font-mono text-[14px] text-[#aaaaaa]">
+                      <p className="font-mono text-[14px] text-[var(--n-aaaaaa)]">
                         {new Date(value.createdAt).toLocaleDateString('id-ID', {year: 'numeric', month: 'long', day: 'numeric'})}
                       </p>
                       {gallery.images.length > 0 && (
-                        <p className="font-mono text-[14px] text-[#aaaaaa]">{gallery.images.length} foto</p>
+                        <p className="font-mono text-[14px] text-[var(--n-aaaaaa)]">{gallery.images.length} foto</p>
                       )}
                     </div>
                   </a>
@@ -342,15 +342,15 @@ export default function Gallery() {
       </div>
 
       {/* ── Right Sidebar: Photo count (sticky) ── */}
-      <aside className="hidden lg:flex flex-col w-[220px] shrink-0 border-l border-[#1e1e1e] px-5 py-6 sticky top-[52px] self-start h-[calc(100vh-52px)] overflow-y-auto">
-        <p className="font-mono text-[12px] tracking-[0.14em] uppercase text-[#aaaaaa] mb-3">Gallery</p>
+      <aside className="hidden lg:flex flex-col w-[220px] shrink-0 border-l border-[var(--n-1e1e1e)] px-5 py-6 sticky top-[52px] self-start h-[calc(100vh-52px)] overflow-y-auto">
+        <p className="font-mono text-[12px] tracking-[0.14em] uppercase text-[var(--n-aaaaaa)] mb-3">Gallery</p>
         <div className="mb-4">
-          <div className="font-display text-[36px] text-[#f0f0f0] leading-none">{galleries.length}</div>
-          <div className="font-mono text-[12px] text-[#aaaaaa] mt-1">Albums</div>
+          <div className="font-display text-[36px] text-[var(--n-f0f0f0)] leading-none">{galleries.length}</div>
+          <div className="font-mono text-[12px] text-[var(--n-aaaaaa)] mt-1">Albums</div>
         </div>
         <div className="mb-6">
-          <div className="font-display text-[36px] text-[#f0f0f0] leading-none">{totalPhotos}</div>
-          <div className="font-mono text-[12px] text-[#aaaaaa] mt-1">Photos</div>
+          <div className="font-display text-[36px] text-[var(--n-f0f0f0)] leading-none">{totalPhotos}</div>
+          <div className="font-mono text-[12px] text-[var(--n-aaaaaa)] mt-1">Photos</div>
         </div>
       </aside>
 
