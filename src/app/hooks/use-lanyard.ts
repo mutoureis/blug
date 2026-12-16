@@ -50,7 +50,7 @@ export const DISCORD_STATUS_META: Record<LanyardData['discord_status'], {color: 
   online: {color: '#3ba55d', label: 'Online'},
   idle: {color: '#faa61a', label: 'Idle'},
   dnd: {color: '#ed4245', label: 'Do Not Disturb'},
-  offline: {color: '#747f8d', label: 'Offline'},
+  offline: {color: 'var(--n-747f8d)', label: 'Offline'},
 }
 
 export type LanyardStatus = 'loading' | 'ready' | 'error'
