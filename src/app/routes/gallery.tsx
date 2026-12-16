@@ -289,7 +289,7 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
       role="button"
       tabIndex={0}
       aria-label="Open photo"
-      className="relative mb-3 lg:mb-4 break-inside-avoid overflow-hidden rounded-xl cursor-zoom-in bg-[#111] transition-transform duration-150 active:scale-[0.97] lg:hover:brightness-110"
+      className="relative mb-3 lg:mb-4 break-inside-avoid overflow-hidden rounded-xl cursor-zoom-in bg-[var(--n-111111)] transition-transform duration-150 active:scale-[0.97] lg:hover:brightness-110"
       onClick={e => { e.preventDefault(); onClick() }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}>
       {/* Shimmer placeholder shown until the actual thumbnail finishes loading */}
@@ -378,14 +378,14 @@ export default function Gallery() {
 
         <header className="mb-6 lg:mb-10 lg:flex lg:items-end lg:justify-between lg:gap-8">
           <div>
-            <h1 className="font-display text-[42px] md:text-[46px] lg:text-[56px] text-[#f0f0f0] leading-tight tracking-[-0.02em]">Gallery<span className="text-[#4a9eff]">.</span></h1>
-            <p className="font-mono text-[17px] lg:text-[16px] text-[#aaaaaa] mt-2 lg:mt-3">Just dropping some memories here.</p>
+            <h1 className="font-display text-[52px] md:text-[60px] lg:text-[68px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em]">Gallery<span className="text-[#4a9eff]">.</span></h1>
+            <p className="font-mono text-[17px] lg:text-[16px] text-[var(--n-aaaaaa)] mt-2 lg:mt-3">Just dropping some memories here.</p>
           </div>
           {/* Jumlah foto: di bawah judul di HP, rata kanan sejajar judul di desktop */}
           {posts.length > 0 && (
-            <p className="font-mono text-[12px] lg:text-[13px] text-[#8b8b93] mt-3 lg:mt-0 lg:pb-2 lg:text-right">
-              <span className="text-[#f0f0f0]">{totalPhotos}</span> photos ·{' '}
-              <span className="text-[#f0f0f0]">{posts.length}</span> posts · {yearRange}
+            <p className="font-mono text-[12px] lg:text-[13px] text-[var(--n-8b8b93)] mt-3 lg:mt-0 lg:pb-2 lg:text-right">
+              <span className="text-[var(--n-f0f0f0)]">{totalPhotos}</span> photos ·{' '}
+              <span className="text-[var(--n-f0f0f0)]">{posts.length}</span> posts · {yearRange}
             </p>
           )}
         </header>
@@ -401,7 +401,7 @@ export default function Gallery() {
                 className={`font-mono text-[12px] px-3 py-1.5 rounded-full border transition-colors ${
                   year === y
                     ? 'text-[#4a9eff] border-[#4a9eff] bg-[rgba(74,158,255,0.1)]'
-                    : 'text-[#8b8b93] border-[#262626] bg-[#151515] hover:text-[#f0f0f0] hover:border-[#555]'
+                    : 'text-[var(--n-8b8b93)] border-[var(--n-262626)] bg-[var(--n-151515)] hover:text-[var(--n-f0f0f0)] hover:border-[var(--n-555555)]'
                 }`}>
                 {y ?? 'All'}
               </button>
@@ -410,15 +410,15 @@ export default function Gallery() {
         )}
 
         {posts.length === 0 ? (
-          <p className="font-mono text-[19px] text-[#555]">Belum ada foto.</p>
+          <p className="font-mono text-[19px] text-[var(--n-555555)]">Belum ada foto.</p>
         ) : (
           <>
             {groups.map(group => (
               <section key={group.label}>
                 {/* Header bulan menempel saat scroll */}
                 <div
-                  className="sticky top-0 sm:top-16 z-10 -mx-6 md:-mx-14 lg:-mx-10 px-6 md:px-14 lg:px-10 py-2.5 lg:py-3 mb-2 lg:mb-3 flex justify-between font-mono text-[11px] tracking-[0.16em] uppercase text-[#8b8b93]"
-                  style={{background: 'rgba(10,10,10,0.88)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)'}}>
+                  className="sticky top-0 sm:top-16 z-10 -mx-6 md:-mx-14 lg:-mx-10 px-6 md:px-14 lg:px-10 py-2.5 lg:py-3 mb-2 lg:mb-3 flex justify-between font-mono text-[11px] tracking-[0.16em] uppercase text-[var(--n-8b8b93)]"
+                  style={{background: 'rgba(var(--paper),0.88)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)'}}>
                   <span>{group.label}</span>
                   <span>{group.posts.length}</span>
                 </div>

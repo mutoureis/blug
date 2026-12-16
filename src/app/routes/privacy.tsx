@@ -11,22 +11,22 @@ export const meta: MetaFunction = () => [
 ]
 
 function H2({children}: {children: React.ReactNode}) {
-  return <h2 className="font-display text-[22px] mt-10 mb-3 text-[#f0f0f0]">{children}</h2>
+  return <h2 className="font-display text-[22px] mt-10 mb-3 text-[var(--n-f0f0f0)]">{children}</h2>
 }
 
 function P({children}: {children: React.ReactNode}) {
-  return <p className="text-[#c8c8c8] leading-relaxed mb-3">{children}</p>
+  return <p className="text-[var(--n-c8c8c8)] leading-relaxed mb-3">{children}</p>
 }
 
 function UL({children}: {children: React.ReactNode}) {
-  return <ul className="list-disc pl-5 space-y-1.5 text-[#c8c8c8] leading-relaxed mb-3">{children}</ul>
+  return <ul className="list-disc pl-5 space-y-1.5 text-[var(--n-c8c8c8)] leading-relaxed mb-3">{children}</ul>
 }
 
 export default function Privacy() {
   return (
     <div className="mx-auto w-full max-w-[720px] px-6 py-12 sm:py-16">
-      <h1 className="font-display text-[34px] mb-2">Kebijakan Privasi</h1>
-      <p className="font-mono text-xs text-[#888] mb-8">Terakhir diperbarui: {UPDATED}</p>
+      <h1 className="font-display text-[42px] md:text-[52px] leading-tight mb-2">Kebijakan Privasi</h1>
+      <p className="font-mono text-xs text-[var(--n-888888)] mb-8">Terakhir diperbarui: {UPDATED}</p>
 
       <P>
         Blog <b>mutho.</b> (https://mutho.my.id) dikelola secara pribadi. Halaman ini menjelaskan data apa yang

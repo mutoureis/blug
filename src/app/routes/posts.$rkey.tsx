@@ -120,17 +120,17 @@ export default function Posts() {
         dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}}
       />
 
-      <Link to="/blog" prefetch="intent" className="inline-block font-mono text-[16px] text-[#555] hover:text-[#4a9eff] transition-colors mb-4">
+      <Link to="/blog" prefetch="intent" className="inline-block font-mono text-[16px] text-[var(--n-555555)] hover:text-[#4a9eff] transition-colors mb-4">
         ← Writing
       </Link>
 
-      <h1 className="font-display text-[35px] md:text-[37px] text-[#f0f0f0] leading-tight tracking-[-0.02em] mb-2">
+      <h1 className="font-display text-[38px] md:text-[46px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em] mb-2">
         {post.title}
       </h1>
 
-      <div className="flex items-center gap-2 font-mono text-[16px] text-[#555] mb-6 uppercase tracking-wider">
+      <div className="flex items-center gap-2 font-mono text-[16px] text-[var(--n-555555)] mb-6 uppercase tracking-wider">
         <span>{profile.displayName}</span>
-        <span className="text-[#333]">·</span>
+        <span className="text-[var(--n-333333)]">·</span>
         <time dateTime={publishedDate.toISOString()}>
           {publishedDate.toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'})}
         </time>
@@ -158,7 +158,7 @@ export default function Posts() {
       </div>
 
       {/* Kolom komentar sendiri (Redis) — tanpa akun, dengan notifikasi email balasan */}
-      <div className="mt-12 pt-8 border-t border-[#1e1e1e]">
+      <div className="mt-12 pt-8 border-t border-[var(--n-1e1e1e)]">
         <Comments postId={rkey} postTitle={post.title} />
       </div>
 
@@ -184,12 +184,12 @@ function Block({block, did}: {block: LeafletBlock; did: string}) {
 
 function Header({block}: {block: LeafletHeaderBlock}) {
   const sizes: Record<number, string> = {
-    1: 'font-display text-[38px] md:text-[38px] text-[#f0f0f0] pt-6 mt-2 leading-tight',
-    2: 'font-display text-[23px] md:text-[38px] text-[#f0f0f0] pt-5 mt-2 leading-tight',
-    3: 'font-display text-[23px] md:text-[23px] text-[#e0e0e0] pt-4 leading-tight',
-    4: 'font-display text-[18px] md:text-[23px] text-[#e0e0e0] pt-4 leading-tight',
-    5: 'font-display text-[16px] text-[#e0e0e0] pt-3 leading-tight',
-    6: 'font-mono uppercase tracking-wider text-[16px] text-[#555] pt-3',
+    1: 'font-display text-[38px] md:text-[38px] text-[var(--n-f0f0f0)] pt-6 mt-2 leading-tight',
+    2: 'font-display text-[23px] md:text-[38px] text-[var(--n-f0f0f0)] pt-5 mt-2 leading-tight',
+    3: 'font-display text-[23px] md:text-[23px] text-[var(--n-e0e0e0)] pt-4 leading-tight',
+    4: 'font-display text-[18px] md:text-[23px] text-[var(--n-e0e0e0)] pt-4 leading-tight',
+    5: 'font-display text-[16px] text-[var(--n-e0e0e0)] pt-3 leading-tight',
+    6: 'font-mono uppercase tracking-wider text-[16px] text-[var(--n-555555)] pt-3',
   }
   const level = block.level ?? 3
   const Tag = (['h1','h2','h3','h4','h5','h6'] as const)[level - 1]
@@ -203,7 +203,7 @@ function Text({plaintext, facets, textSize = 'default'}: {
 }) {
   const sizeClass = textSize === 'default' ? 'text-[18px]' : textSize === 'small' ? 'text-[15px]' : 'text-[18px]'
   return (
-    <p className={`${sizeClass} font-sans text-[#888] leading-[1.9]`}>
+    <p className={`${sizeClass} font-sans text-[var(--n-888888)] leading-[1.9]`}>
       {renderRichText(plaintext, facets)}
     </p>
   )
@@ -230,7 +230,7 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
         case 'pub.leaflet.richtext.facet#link':
           element = <ExternalLink key={`l-${i}`} href={feature.uri} className="text-[#4a9eff] hover:text-[#7c6ff7] underline underline-offset-2">{element}</ExternalLink>; break
         case 'pub.leaflet.richtext.facet#code':
-          element = <code className="bg-[#1a1a1a] text-[#4a9eff] px-1.5 py-0.5 rounded text-[0.85em] font-mono border border-[#2a2a2a]">{element}</code>
+          element = <code className="bg-[var(--n-1a1a1a)] text-[#4a9eff] px-1.5 py-0.5 rounded text-[0.85em] font-mono border border-[var(--n-2a2a2a)]">{element}</code>
       }
     }
     segments.push(<span key={i}>{element}</span>)
@@ -242,7 +242,7 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
 
 function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
   return (
-    <blockquote className="border-l-[1.5px] border-[#4a9eff] pl-4 my-2 italic font-sans text-[18px] text-[#777] leading-relaxed">
+    <blockquote className="border-l-[1.5px] border-[#4a9eff] pl-4 my-2 italic font-sans text-[18px] text-[var(--n-777777)] leading-relaxed">
       {block.plaintext}
     </blockquote>
   )
@@ -250,7 +250,7 @@ function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
 
 function Code({block}: {block: LeafletCodeBlock}) {
   return (
-    <pre className="bg-[#111] text-[#b0b0b0] py-4 px-5 rounded-md overflow-x-auto my-2 font-mono text-[18px] leading-relaxed border border-[#1e1e1e]">
+    <pre className="bg-[var(--n-111111)] text-[var(--n-b0b0b0)] py-4 px-5 rounded-md overflow-x-auto my-2 font-mono text-[18px] leading-relaxed border border-[var(--n-1e1e1e)]">
       {block.plaintext}
     </pre>
   )
@@ -258,7 +258,7 @@ function Code({block}: {block: LeafletCodeBlock}) {
 
 function HorizontalRule() {
   return (
-    <div className="flex justify-center my-6 text-[#333] select-none font-mono text-xs tracking-widest">
+    <div className="flex justify-center my-6 text-[var(--n-333333)] select-none font-mono text-xs tracking-widest">
       <span>· · ·</span>
     </div>
   )
@@ -270,7 +270,7 @@ function Image({block, did}: {block: LeafletImageBlock; did: string}) {
     <figure className="my-4 -mx-2 md:-mx-8">
       <img src={cdnUrl} alt={block.alt} className="rounded-md shadow-2xl shadow-black/40 max-w-full mx-auto" />
       {block.alt && (
-        <figcaption className="text-center font-mono text-[18px] uppercase tracking-wider text-[#555] mt-3">
+        <figcaption className="text-center font-mono text-[18px] uppercase tracking-wider text-[var(--n-555555)] mt-3">
           {block.alt}
         </figcaption>
       )}
@@ -285,15 +285,15 @@ function Website({block, did}: {block: LeafletWebsiteBlock; did: string}) {
   return (
     <a
       href={block.src}
-      className="border border-[#1e1e1e] rounded-md flex gap-4 p-4 bg-[#111] hover:bg-[#161616] hover:border-[#2a2a2a] transition-colors group my-2">
+      className="border border-[var(--n-1e1e1e)] rounded-md flex gap-4 p-4 bg-[var(--n-111111)] hover:bg-[var(--n-161616)] hover:border-[var(--n-2a2a2a)] transition-colors group my-2">
       <div className="flex-1 min-w-0">
-        <h3 className="font-display text-[18px] text-[#e0e0e0] truncate group-hover:text-[#4a9eff] transition-colors">
+        <h3 className="font-display text-[18px] text-[var(--n-e0e0e0)] truncate group-hover:text-[#4a9eff] transition-colors">
           {block.title || block.src}
         </h3>
         {block.description && (
-          <p className="font-sans text-[#555] mt-1 line-clamp-2 text-[18px]">{block.description}</p>
+          <p className="font-sans text-[var(--n-555555)] mt-1 line-clamp-2 text-[18px]">{block.description}</p>
         )}
-        <p className="font-mono text-[#444] mt-2 text-[18px] uppercase tracking-wider truncate">
+        <p className="font-mono text-[var(--n-444444)] mt-2 text-[18px] uppercase tracking-wider truncate">
           {(() => { try { return new URL(block.src).hostname.replace(/^www\./, '') } catch { return block.src } })()}
         </p>
       </div>
@@ -305,8 +305,8 @@ function Website({block, did}: {block: LeafletWebsiteBlock; did: string}) {
 function PostError() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-6">
-      <p className="font-mono text-[13px] tracking-[0.12em] uppercase text-[#555] mb-4">404</p>
-      <h1 className="font-display text-[40px] md:text-[56px] text-[#f0f0f0] leading-tight">
+      <p className="font-mono text-[13px] tracking-[0.12em] uppercase text-[var(--n-555555)] mb-4">404</p>
+      <h1 className="font-display text-[40px] md:text-[56px] text-[var(--n-f0f0f0)] leading-tight">
         That post wandered off.
       </h1>
       <div className="py-10">

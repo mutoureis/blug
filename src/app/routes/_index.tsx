@@ -1,6 +1,5 @@
 import {json, MetaFunction} from '@remix-run/node'
 import {Link, useLoaderData} from '@remix-run/react'
-import type {CSSProperties} from 'react'
 import {getPosts} from '../../atproto/index.js'
 import {useLanyard, DISCORD_STATUS_META, DISCORD_USER_ID} from '../hooks/use-lanyard.js'
 import type {LanyardData} from '../hooks/use-lanyard.js'
@@ -185,25 +184,20 @@ export default function About() {
           {INTERESTS.map(tag => (
             <li
               key={tag}
-              className="font-mono text-[12px] text-[#cfcfd6] rounded-full border border-[#1e1e1e] px-2.5 py-1"
-              style={{background: 'rgba(255,255,255,0.04)'}}>
+              className="font-mono text-[12px] text-[var(--n-cfcfd6)] rounded-full border border-[var(--n-1e1e1e)] px-2.5 py-1"
+              style={{background: 'rgba(var(--ink),0.04)'}}>
               {tag}
             </li>
           ))}
         </ul>
 
-        <p className="font-sans text-[15px] sm:text-[16px] text-[#c9c9cf] leading-[1.75] max-w-[540px] lg:max-w-none mb-6 lg:mb-8">
+        <p className="font-sans text-[15px] sm:text-[16px] text-[var(--n-c9c9cf)] leading-[1.75] max-w-[540px] lg:max-w-none mb-6 lg:mb-8">
           Mutho is a coffee addict who loves to ramble about the things above. This site is his
           personal space to write about whatever else is on his mind.
         </p>
 
         {/* Now playing — di HP & desktop tampil di sini (kartu lengkap dengan progress) */}
         <NowPlayingCard className="mb-6 lg:mb-8" />
-
-        {/* Bahasa: di desktop ikut kolom profil, di HP tetap di bawah (lihat akhir halaman) */}
-        <div className="hidden lg:block">
-          <Languages />
-        </div>
       </aside>
 
       {/* ── Kolom kanan: tulisan/foto terbaru + timeline ── */}
@@ -212,46 +206,28 @@ export default function About() {
         <HomeTiles post={post} photo={photo} />
 
         <Section label="Work Experience">
-          <WorkItem index={0} company="Teacher" period="2022 — Present" />
-          <WorkItem index={1} company="Web Developer" period="2018 — 2022" />
-          <WorkItem index={2} company="IT Support" period="2016 — 2018" />
-          <WorkItem index={3} company="Accountant" period="2015 — 2016" />
-          <WorkItem index={4} company="Turkish - Indonesian Translator" period="2013 — 2015" />
+          <WorkItem company="Teacher" period="2022 — Present" />
+          <WorkItem company="Web Developer" period="2018 — 2022" />
+          <WorkItem company="IT Support" period="2016 — 2018" />
+          <WorkItem company="Accountant" period="2015 — 2016" />
+          <WorkItem company="Turkish - Indonesian Translator" period="2013 — 2015" />
         </Section>
 
         <Section label="Education">
-          <WorkItem index={5} company="Universitas Jambi" role="Jambi, Indonesia" period="2018 — 2022" />
-          <WorkItem index={6} company="Sulaimaniyah Boarding School" role="Istanbul, Turkey" period="2009 — 2013" />
+          <WorkItem company="Universitas Jambi" role="Jambi, Indonesia" period="2018 — 2022" />
+          <WorkItem company="Sulaimaniyah Boarding School" role="Istanbul, Turkey" period="2009 — 2013" />
         </Section>
 
         <Section label="Community">
-          <WorkItem index={7} company="KIKEN" href="https://discord.gg/DNcNBQaqgM" role="Discord Server" period="Dec 2026 — Present" />
+          <WorkItem company="KIKEN" href="https://discord.gg/DNcNBQaqgM" role="Discord Server" period="Dec 2026 — Present" />
         </Section>
 
-        <div className="lg:hidden">
-          <Languages />
-        </div>
+        <Section label="Languages">
+          <li className="text-[16px] text-[var(--n-f0f0f0)]">{LANGUAGES.join(', ')}</li>
+        </Section>
       </div>
 
     </div>
-  )
-}
-
-function Languages() {
-  return (
-    <section className="mb-7 last:mb-0">
-      <p className="font-mono text-[12px] tracking-[0.16em] uppercase text-[#8b8b93] mb-3">Languages</p>
-      <ul className="flex flex-wrap gap-1.5">
-        {LANGUAGES.map(lang => (
-          <li
-            key={lang}
-            className="font-mono text-[13px] text-[#cfcfd6] rounded-full border border-[#1e1e1e] px-3 py-1.5"
-            style={{background: 'rgba(255,255,255,0.04)'}}>
-            {lang}
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 
@@ -279,7 +255,7 @@ function Hero({initial}: {initial: LanyardData | null}) {
   const hasExtras = Boolean(customStatus?.state || customStatus?.emoji || otherActivities.length > 0)
 
   const sizeCls = 'w-[84px] h-[84px] sm:w-[120px] sm:h-[120px] lg:w-[112px] lg:h-[112px]'
-  const ringCls = 'rounded-full ring-2 ring-[#4a9eff]/45 ring-offset-[3px] ring-offset-[#0a0a0a]'
+  const ringCls = 'rounded-full ring-2 ring-[#4a9eff]/45 ring-offset-[3px] ring-offset-[var(--n-0a0a0a)]'
 
   return (
     <section className="mb-5 lg:mb-6">
@@ -314,7 +290,7 @@ function Hero({initial}: {initial: LanyardData | null}) {
             )}
             {statusMeta && (
               <span
-                className="absolute bottom-0.5 right-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#0a0a0a]"
+                className="absolute bottom-0.5 right-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[var(--n-0a0a0a)]"
                 style={{background: statusMeta.color}}
                 title={statusMeta.label}
               />
@@ -323,12 +299,12 @@ function Hero({initial}: {initial: LanyardData | null}) {
         )}
 
         <div className="min-w-0">
-          <h1 className="font-display text-[34px] sm:text-[42px] lg:text-[52px] leading-[1.1] text-[#f0f0f0] tracking-[-0.02em]">
+          <h1 className="font-display text-[52px] sm:text-[68px] lg:text-[80px] leading-none text-[var(--n-f0f0f0)] tracking-[-0.045em]">
             Mutho<span className="text-[#4a9eff]">.</span>
           </h1>
-          <p className="font-mono text-[13px] lg:text-[14px] text-[#8b8b93] mt-1.5">A Vagabond</p>
+          <p className="font-mono text-[13px] lg:text-[14px] text-[var(--n-8b8b93)] mt-1.5">A Vagabond</p>
           {statusMeta && (
-            <p className="font-mono text-[12px] text-[#8b8b93] mt-2 flex items-center gap-1.5">
+            <p className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-2 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full shrink-0" style={{background: statusMeta.color}} />
               {statusMeta.label} on Discord
             </p>
@@ -337,18 +313,18 @@ function Hero({initial}: {initial: LanyardData | null}) {
       </div>
 
       {hasExtras && (
-        <div className="mt-4 rounded-xl border border-[#1e1e1e] bg-[#111111] p-3 flex flex-col gap-2 max-w-[420px]">
+        <div className="mt-4 rounded-xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] p-3 flex flex-col gap-2 max-w-[420px]">
           {customStatus && (customStatus.state || customStatus.emoji) && (
-            <div className="font-mono text-sm text-[#f0f0f0] flex items-center gap-1.5">
+            <div className="font-mono text-sm text-[var(--n-f0f0f0)] flex items-center gap-1.5">
               {customStatus.emoji && !customStatus.emoji.id && <span>{customStatus.emoji.name}</span>}
               {customStatus.state && <span className="truncate">{customStatus.state}</span>}
             </div>
           )}
           {otherActivities.map(activity => (
-            <div key={activity.id} className="font-mono text-sm text-[#ccc] truncate">
-              <span className="text-[#666]">{activityVerb(activity.type)} </span>
+            <div key={activity.id} className="font-mono text-sm text-[var(--n-cccccc)] truncate">
+              <span className="text-[var(--n-666666)]">{activityVerb(activity.type)} </span>
               {activity.name}
-              {activity.details && <span className="text-[#888]"> — {activity.details}</span>}
+              {activity.details && <span className="text-[var(--n-888888)]"> — {activity.details}</span>}
             </div>
           ))}
         </div>
@@ -449,7 +425,7 @@ function NavTile({to, title, hint, icon}: {to: string; title: string; hint: stri
     <Link
       to={to}
       prefetch="intent"
-      className="flex flex-col justify-between min-h-[92px] rounded-2xl border border-[#1e1e1e] bg-[#111111] p-3.5 transition-transform active:scale-[0.98]">
+      className="flex flex-col justify-between min-h-[92px] rounded-2xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] p-3.5 transition-transform active:scale-[0.98]">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -473,8 +449,8 @@ function NavTile({to, title, hint, icon}: {to: string; title: string; hint: stri
         )}
       </svg>
       <div>
-        <div className="font-mono text-[14px] text-[#f0f0f0]">{title}</div>
-        <div className="font-sans text-[11.5px] text-[#8b8b93] mt-0.5">{hint}</div>
+        <div className="font-mono text-[14px] text-[var(--n-f0f0f0)]">{title}</div>
+        <div className="font-sans text-[11.5px] text-[var(--n-8b8b93)] mt-0.5">{hint}</div>
       </div>
     </Link>
   )
@@ -484,9 +460,9 @@ function NavTile({to, title, hint, icon}: {to: string; title: string; hint: stri
 
 function Section({label, children}: {label: string; children: React.ReactNode}) {
   return (
-    <section className="mb-7 lg:mb-12 last:mb-0">
-      <p className="font-mono text-[12px] tracking-[0.16em] uppercase text-[#8b8b93] mb-3 lg:mb-5">{label}</p>
-      <ul className="ml-[5px] border-l border-[#26262b] pl-[18px]">{children}</ul>
+    <section className="grid gap-2 border-t border-[var(--n-1f1f1f)] py-5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-6 lg:py-6">
+      <h2 className="font-sans text-[14px] leading-7 text-[var(--n-8b8b93)]">{label}</h2>
+      <ul>{children}</ul>
     </section>
   )
 }
@@ -496,36 +472,29 @@ function WorkItem({
   href,
   role,
   period,
-  index = 0,
 }: {
   company: string
   href?: string
   role?: string
   period: string
-  index?: number
 }) {
   return (
-    <li
-      className="fade-up-item relative pb-5 lg:pb-7 last:pb-1 sm:flex sm:items-start sm:justify-between sm:gap-4"
-      style={{'--delay': `${index * 0.08}s`} as CSSProperties}>
-      <span
-        className="absolute -left-[23px] top-[9px] w-[9px] h-[9px] rounded-full bg-[#0a0a0a] border-2 border-[#4a9eff]"
-        aria-hidden="true"
-      />
-      <div>
-        <a
-          href={href}
-          target={href ? '_blank' : undefined}
-          rel="noopener noreferrer"
-          className={`title-underline font-mono text-[17px] sm:text-[18px] lg:text-[18px] text-[#f0f0f0] ${href ? 'hover:text-[#4a9eff] transition-colors' : ''}`}>
-          {company}
-        </a>
-        {role && <div className="font-sans text-[13px] sm:font-mono sm:text-[13px] text-[#8b8b93] mt-1">{role}</div>}
+    <li className="flex flex-wrap items-baseline justify-between gap-x-4 py-1">
+      <div className="min-w-0">
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[16px] text-[var(--n-f0f0f0)] underline decoration-[var(--n-3f3f46)] underline-offset-4 hover:decoration-[#4a9eff]">
+            {company}
+          </a>
+        ) : (
+          <span className="text-[16px] text-[var(--n-f0f0f0)]">{company}</span>
+        )}
+        {role && <span className="block text-[13px] text-[var(--n-8b8b93)]">{role}</span>}
       </div>
-      {/* Di HP periode pindah ke bawah judul (tidak berebut ruang); di sm+ kembali rata kanan */}
-      <span className="block font-mono text-[11.5px] text-[#4a9eff] mt-1 sm:mt-1 sm:text-[14px] sm:text-[#8b8b93] shrink-0">
-        {period}
-      </span>
+      <span className="font-mono text-[12px] text-[var(--n-8b8b93)] whitespace-nowrap">{period}</span>
     </li>
   )
 }

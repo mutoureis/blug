@@ -154,12 +154,12 @@ export default function Blog() {
 
           {/* Hero */}
           <section className="mb-6 lg:mb-12 lg:col-span-2">
-            <h1 className="font-display text-[42px] md:text-[46px] lg:text-[56px] text-[#f0f0f0] leading-tight tracking-[-0.02em]">
+            <h1 className="font-display text-[52px] md:text-[60px] lg:text-[68px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em]">
               Writing<span className="text-[#4a9eff]">.</span>
             </h1>
-            <p className="font-mono text-[17px] lg:text-[16px] text-[#aaaaaa] mt-2 lg:mt-3">Just writing random stuff here.</p>
+            <p className="font-mono text-[17px] lg:text-[16px] text-[var(--n-aaaaaa)] mt-2 lg:mt-3">Just writing random stuff here.</p>
             {entries.length > 0 && (
-              <p className="font-mono text-[12px] text-[#8b8b93] mt-2">
+              <p className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-2">
                 {entries.length} {entries.length === 1 ? 'post' : 'posts'} · latest {formatDate(entries[0].date)}
               </p>
             )}
@@ -168,11 +168,11 @@ export default function Blog() {
           {entries.length > 0 && (
             <div className="lg:col-start-2 lg:row-start-2 lg:sticky lg:top-28 lg:self-start">
               {/* Search */}
-              <label className="flex items-center gap-2 rounded-xl border border-[#1e1e1e] bg-[#111111] px-3 py-2.5 mb-3 lg:mb-4 focus-within:border-[#4a9eff]/60 transition-colors">
+              <label className="flex items-center gap-2 rounded-xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] px-3 py-2.5 mb-3 lg:mb-4 focus-within:border-[#4a9eff]/60 transition-colors">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="#666"
+                  stroke="var(--n-666666)"
                   strokeWidth={2}
                   strokeLinecap="round"
                   className="w-4 h-4 shrink-0"
@@ -186,7 +186,7 @@ export default function Blog() {
                   onChange={e => setQuery(e.target.value)}
                   placeholder="Search writing…"
                   aria-label="Search writing"
-                  className="flex-1 min-w-0 bg-transparent outline-none font-mono text-[13px] text-[#f0f0f0] placeholder:text-[#555]"
+                  className="flex-1 min-w-0 bg-transparent outline-none font-mono text-[13px] text-[var(--n-f0f0f0)] placeholder:text-[var(--n-555555)]"
                 />
               </label>
 
@@ -206,7 +206,7 @@ export default function Blog() {
               )}
 
               {/* Now playing: di desktop ikut kolom samping (sticky) */}
-              <NowPlayingWidget className="hidden lg:block mt-10 pt-8 border-t border-[#1a1a1a]" />
+              <NowPlayingWidget className="hidden lg:block mt-10 pt-8 border-t border-[var(--n-1a1a1a)]" />
             </div>
           )}
 
@@ -216,7 +216,7 @@ export default function Blog() {
             <FeedSkeleton />
           ) : filtered.length === 0 ? (
             <div className="py-4">
-              <p className="font-mono text-[17px] text-[#444]">Nothing here yet.</p>
+              <p className="font-mono text-[17px] text-[var(--n-444444)]">Nothing here yet.</p>
               {isFiltering && (
                 <button
                   onClick={clearFilters}
@@ -256,7 +256,7 @@ function TagChip({active, onClick, children}: {active: boolean; onClick: () => v
       className={`font-mono text-[12px] px-3 py-1.5 rounded-full border transition-colors ${
         active
           ? 'text-[#4a9eff] border-[#4a9eff] bg-[rgba(74,158,255,0.1)]'
-          : 'text-[#8b8b93] border-[#262626] bg-[#151515] hover:text-[#f0f0f0] hover:border-[#555]'
+          : 'text-[var(--n-8b8b93)] border-[var(--n-262626)] bg-[var(--n-151515)] hover:text-[var(--n-f0f0f0)] hover:border-[var(--n-555555)]'
       }`}>
       {children}
     </button>
@@ -275,7 +275,7 @@ function FeaturedCard({entry}: {entry: FeedEntry}) {
       prefetch="intent"
       className="group block rounded-[18px] p-px mb-7 lg:mb-10 fade-up-item"
       style={{background: 'linear-gradient(135deg, rgba(74,158,255,0.6), rgba(124,111,247,0.5), transparent 70%)'}}>
-      <div className={`relative overflow-hidden rounded-[17px] bg-[#101012] p-5 ${img ? 'min-h-[230px] lg:min-h-[320px] flex flex-col justify-end' : ''} lg:p-8`}>
+      <div className={`relative overflow-hidden rounded-[17px] bg-[var(--n-101012)] p-5 ${img ? 'min-h-[230px] lg:min-h-[320px] flex flex-col justify-end' : ''} lg:p-8`}>
         {img && (
           <>
             <img
@@ -287,7 +287,7 @@ function FeaturedCard({entry}: {entry: FeedEntry}) {
             />
             <div
               className="absolute inset-0"
-              style={{background: 'linear-gradient(to top, rgba(10,10,12,0.93) 0%, rgba(10,10,12,0.7) 55%, rgba(10,10,12,0.5) 100%)'}}
+              style={{background: 'linear-gradient(to top, rgba(var(--paper),0.93) 0%, rgba(var(--paper),0.7) 55%, rgba(var(--paper),0.5) 100%)'}}
               aria-hidden="true"
             />
           </>
@@ -295,18 +295,18 @@ function FeaturedCard({entry}: {entry: FeedEntry}) {
         <div className="relative">
           <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#4a9eff]" style={img ? SHADOW : undefined}>Latest</span>
           <h2
-            className="title-underline font-display text-[22px] md:text-[26px] lg:text-[32px] leading-snug text-[#f0f0f0] group-hover:text-[#4a9eff] transition-colors mt-2 lg:mt-3"
+            className="title-underline font-display text-[22px] md:text-[26px] lg:text-[32px] leading-snug text-[var(--n-f0f0f0)] group-hover:text-[#4a9eff] transition-colors mt-2 lg:mt-3"
             style={img ? SHADOW : undefined}>
             {entry.title}
           </h2>
           {entry.excerpt && (
             <p
-              className={`font-sans text-[14px] md:text-[15px] lg:text-[16px] leading-relaxed line-clamp-2 mt-2 lg:mt-3 lg:max-w-[560px] ${img ? 'text-[#c4c4cc]' : 'text-[#9a9aa2]'}`}
+              className={`font-sans text-[14px] md:text-[15px] lg:text-[16px] leading-relaxed line-clamp-2 mt-2 lg:mt-3 lg:max-w-[560px] ${img ? 'text-[var(--n-c4c4cc)]' : 'text-[var(--n-9a9aa2)]'}`}
               style={img ? SHADOW : undefined}>
               {entry.excerpt}
             </p>
           )}
-          <p className={`font-mono text-[11.5px] mt-3 ${img ? 'text-[#a8a8b0]' : 'text-[#666]'}`} style={img ? SHADOW : undefined}>
+          <p className={`font-mono text-[11.5px] mt-3 ${img ? 'text-[var(--n-a8a8b0)]' : 'text-[var(--n-666666)]'}`} style={img ? SHADOW : undefined}>
             {entry.tags.length > 0 && <span className="uppercase tracking-[0.06em]">{entry.tags.join(' · ')} · </span>}
             {entry.readingMinutes != null && <>{entry.readingMinutes} min read · </>}
             {formatDate(entry.date)}
@@ -326,7 +326,7 @@ function FeedItem({entry, index}: {entry: FeedEntry; index: number}) {
       <Link
         to={entry.href}
         prefetch="intent"
-        className="group relative block overflow-hidden rounded-2xl border border-[#1c1c1f] bg-[#0f0f10] px-4 py-4 lg:px-6 lg:py-6 transition-colors hover:border-[#2c2c32]">
+        className="group relative block overflow-hidden rounded-2xl border border-[var(--n-1c1c1f)] bg-[var(--n-0f0f10)] px-4 py-4 lg:px-6 lg:py-6 transition-colors hover:border-[var(--n-2c2c32)]">
         {img && (
           <>
             <img
@@ -339,7 +339,7 @@ function FeedItem({entry, index}: {entry: FeedEntry; index: number}) {
             />
             <div
               className="absolute inset-0"
-              style={{background: 'linear-gradient(90deg, rgba(10,10,12,0.94) 0%, rgba(10,10,12,0.8) 50%, rgba(10,10,12,0.5) 100%)'}}
+              style={{background: 'linear-gradient(90deg, rgba(var(--paper),0.94) 0%, rgba(var(--paper),0.8) 50%, rgba(var(--paper),0.5) 100%)'}}
               aria-hidden="true"
             />
           </>
@@ -347,31 +347,31 @@ function FeedItem({entry, index}: {entry: FeedEntry; index: number}) {
         <div className="relative">
           <div className="flex items-baseline justify-between gap-4">
             <h3
-              className="title-underline font-display text-[20px] md:text-[24px] lg:text-[22px] text-[#f0f0f0] group-hover:text-[#4a9eff] transition-colors leading-snug"
+              className="title-underline font-display text-[20px] md:text-[24px] lg:text-[22px] text-[var(--n-f0f0f0)] group-hover:text-[#4a9eff] transition-colors leading-snug"
               style={img ? SHADOW : undefined}>
               {entry.title}
             </h3>
             <time
-              className={`font-mono text-[13px] shrink-0 ${img ? 'text-[#a8a8b0]' : 'text-[#666]'}`}
+              className={`font-mono text-[13px] shrink-0 ${img ? 'text-[var(--n-a8a8b0)]' : 'text-[var(--n-666666)]'}`}
               style={img ? SHADOW : undefined}
               dateTime={entry.date.toISOString()}>
               {formatDate(entry.date, {month: 'short', day: 'numeric'})}
             </time>
           </div>
-          <div className="flex items-center gap-2 font-mono text-[13px] text-[#666] mt-1.5" style={img ? SHADOW : undefined}>
-            <span className={`uppercase tracking-[0.06em] text-[11px] ${img ? 'text-[#a0a0a8]' : 'text-[#555]'}`}>
+          <div className="flex items-center gap-2 font-mono text-[13px] text-[var(--n-666666)] mt-1.5" style={img ? SHADOW : undefined}>
+            <span className={`uppercase tracking-[0.06em] text-[11px] ${img ? 'text-[var(--n-a0a0a8)]' : 'text-[var(--n-555555)]'}`}>
               {entry.tags.length > 0 ? entry.tags.join(' · ') : 'Blog'}
             </span>
             {entry.readingMinutes != null && (
               <>
-                <span className="text-[#444]">·</span>
-                <span className={`text-[11px] ${img ? 'text-[#a0a0a8]' : 'text-[#555]'}`}>{entry.readingMinutes} min read</span>
+                <span className="text-[var(--n-444444)]">·</span>
+                <span className={`text-[11px] ${img ? 'text-[var(--n-a0a0a8)]' : 'text-[var(--n-555555)]'}`}>{entry.readingMinutes} min read</span>
               </>
             )}
           </div>
           {entry.excerpt && (
             <p
-              className={`font-sans text-[15px] leading-relaxed line-clamp-2 mt-2 ${img ? 'text-[#c4c4cc]' : 'text-[#888]'}`}
+              className={`font-sans text-[15px] leading-relaxed line-clamp-2 mt-2 ${img ? 'text-[var(--n-c4c4cc)]' : 'text-[var(--n-888888)]'}`}
               style={img ? SHADOW : undefined}>
               {entry.excerpt}
             </p>
@@ -384,7 +384,7 @@ function FeedItem({entry, index}: {entry: FeedEntry; index: number}) {
 
 function FeedSkeleton() {
   return (
-    <ul className="divide-y divide-[#1a1a1a]" aria-hidden="true">
+    <ul className="divide-y divide-[var(--n-1a1a1a)]" aria-hidden="true">
       {[0, 1, 2, 3].map(i => (
         <li key={i} className="py-6">
           <div className="flex items-baseline justify-between gap-4 mb-3">

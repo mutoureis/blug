@@ -67,24 +67,24 @@ export default function Posts() {
       <Link
         to="/blog"
         prefetch="intent"
-        className="inline-flex items-center gap-2 font-mono text-[13px] text-[#6c6c74] hover:text-[#4a9eff] transition-colors mb-6 lg:mb-10">
+        className="inline-flex items-center gap-2 font-mono text-[13px] text-[var(--n-6c6c74)] hover:text-[#4a9eff] transition-colors mb-6 lg:mb-10">
         <span aria-hidden="true">←</span> Writing
       </Link>
 
-      <header className="mb-8 lg:mb-12 pb-8 lg:pb-10 border-b border-[#1a1a1a]">
-        <h1 className="font-display text-[35px] md:text-[38px] lg:text-[46px] text-[#f0f0f0] leading-[1.12] tracking-[-0.02em]">
+      <header className="mb-8 lg:mb-12 pb-8 lg:pb-10 border-b border-[var(--n-1a1a1a)]">
+        <h1 className="font-display text-[35px] md:text-[38px] lg:text-[46px] text-[var(--n-f0f0f0)] leading-[1.12] tracking-[-0.02em]">
           {post.title}
         </h1>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[13px] text-[#8b8b93] mt-4 lg:mt-5">
-          <span className="text-[#c9c9cf]">{profile.displayName}</span>
-          <span className="text-[#3a3a40]" aria-hidden="true">·</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[13px] text-[var(--n-8b8b93)] mt-4 lg:mt-5">
+          <span className="text-[var(--n-c9c9cf)]">{profile.displayName}</span>
+          <span className="text-[var(--n-3a3a40)]" aria-hidden="true">·</span>
           <time dateTime={publishedDate.toISOString()}>
             {publishedDate.toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'})}
           </time>
           {post.tags && post.tags.length > 0 && (
             <>
-              <span className="text-[#3a3a40]" aria-hidden="true">·</span>
+              <span className="text-[var(--n-3a3a40)]" aria-hidden="true">·</span>
               <ul className="flex flex-wrap gap-1.5">
                 {post.tags.map(tag => (
                   <li
@@ -112,7 +112,7 @@ export default function Posts() {
       </div>
 
       {/* Kolom komentar sendiri (Redis) — tanpa akun, dengan notifikasi email balasan */}
-      <div className="mt-12 lg:mt-20 pt-8 border-t border-[#1e1e1e]">
+      <div className="mt-12 lg:mt-20 pt-8 border-t border-[var(--n-1e1e1e)]">
         <Comments postId={rkey} postTitle={post.title} />
       </div>
 
@@ -139,12 +139,12 @@ function Block({block, did}: {block: LeafletBlock; did: string}) {
 // Skala tetap: tiap level punya satu ukuran, di semua tulisan.
 function Header({block}: {block: LeafletHeaderBlock}) {
   const sizes: Record<number, string> = {
-    1: 'font-display text-[28px] lg:text-[32px] text-[#f0f0f0] pt-6 lg:pt-8 leading-tight tracking-[-0.015em]',
-    2: 'font-display text-[24px] lg:text-[27px] text-[#f0f0f0] pt-5 lg:pt-7 leading-tight tracking-[-0.01em]',
-    3: 'font-display text-[20px] lg:text-[22px] text-[#e4e4e7] pt-4 lg:pt-5 leading-snug',
-    4: 'font-display text-[18px] lg:text-[19px] text-[#e4e4e7] pt-3 lg:pt-4 leading-snug',
-    5: 'font-display text-[16px] text-[#d4d4d8] pt-3 leading-snug',
-    6: 'font-mono uppercase tracking-[0.14em] text-[12px] text-[#6c6c74] pt-3',
+    1: 'font-display text-[28px] lg:text-[32px] text-[var(--n-f0f0f0)] pt-6 lg:pt-8 leading-tight tracking-[-0.015em]',
+    2: 'font-display text-[24px] lg:text-[27px] text-[var(--n-f0f0f0)] pt-5 lg:pt-7 leading-tight tracking-[-0.01em]',
+    3: 'font-display text-[20px] lg:text-[22px] text-[var(--n-e4e4e7)] pt-4 lg:pt-5 leading-snug',
+    4: 'font-display text-[18px] lg:text-[19px] text-[var(--n-e4e4e7)] pt-3 lg:pt-4 leading-snug',
+    5: 'font-display text-[16px] text-[var(--n-d4d4d8)] pt-3 leading-snug',
+    6: 'font-mono uppercase tracking-[0.14em] text-[12px] text-[var(--n-6c6c74)] pt-3',
   }
   const Tag = (['h1','h2','h3','h4','h5','h6'] as const)[(block.level ?? 3) - 1]
   return <Tag className={sizes[block.level ?? 3] ?? sizes[3]}>{block.plaintext}</Tag>
@@ -158,7 +158,7 @@ function Text({plaintext, facets, textSize = 'default'}: {
   // default 17px, small 15px, large 20px — sama di semua tulisan, bukan campur 15/16/18.
   const sizeClass = textSize === 'small' ? 'text-[15px]' : textSize === 'large' ? 'text-[19px] lg:text-[20px]' : 'text-[17px] lg:text-[18px]'
   return (
-    <p className={`${sizeClass} font-sans text-[#a1a1aa] lg:text-[#b0b0b8] leading-[1.85]`}>
+    <p className={`${sizeClass} font-sans text-[var(--n-a1a1aa)] lg:text-[var(--n-b0b0b8)] leading-[1.85]`}>
       {renderRichText(plaintext, facets)}
     </p>
   )
@@ -185,7 +185,7 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
         case 'pub.leaflet.richtext.facet#link':
           element = <ExternalLink key={`l-${i}`} href={feature.uri} className="text-[#4a9eff] hover:text-[#7c6ff7] underline underline-offset-2">{element}</ExternalLink>; break
         case 'pub.leaflet.richtext.facet#code':
-          element = <code className="bg-[#1a1a1a] text-[#4a9eff] px-1.5 py-0.5 rounded text-[0.85em] font-mono border border-[#2a2a2a]">{element}</code>
+          element = <code className="bg-[var(--n-1a1a1a)] text-[#4a9eff] px-1.5 py-0.5 rounded text-[0.85em] font-mono border border-[var(--n-2a2a2a)]">{element}</code>
       }
     }
     segments.push(<span key={i}>{element}</span>)
@@ -198,7 +198,7 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
 function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
   return (
     <blockquote
-      className="my-2 rounded-r-xl border-l-2 border-[#4a9eff] py-3 pl-5 pr-4 font-display italic text-[19px] lg:text-[21px] leading-relaxed text-[#d4d4d8]"
+      className="my-2 rounded-r-xl border-l-2 border-[#4a9eff] py-3 pl-5 pr-4 font-display italic text-[19px] lg:text-[21px] leading-relaxed text-[var(--n-d4d4d8)]"
       style={{background: 'linear-gradient(90deg, rgba(74,158,255,0.07), transparent 80%)'}}>
       {block.plaintext}
     </blockquote>
@@ -207,7 +207,7 @@ function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
 
 function Code({block}: {block: LeafletCodeBlock}) {
   return (
-    <pre className="my-2 overflow-x-auto rounded-xl border border-[#1e1e1e] bg-[#0f0f10] px-5 py-4 font-mono text-[13.5px] lg:text-[14px] leading-[1.7] text-[#b8b8c0]">
+    <pre className="my-2 overflow-x-auto rounded-xl border border-[var(--n-1e1e1e)] bg-[var(--n-0f0f10)] px-5 py-4 font-mono text-[13.5px] lg:text-[14px] leading-[1.7] text-[var(--n-b8b8c0)]">
       {block.plaintext}
     </pre>
   )
@@ -215,7 +215,7 @@ function Code({block}: {block: LeafletCodeBlock}) {
 
 function HorizontalRule() {
   return (
-    <div className="flex justify-center my-6 lg:my-8 text-[#3a3a40] select-none font-mono text-xs tracking-[0.4em]" role="separator">
+    <div className="flex justify-center my-6 lg:my-8 text-[var(--n-3a3a40)] select-none font-mono text-xs tracking-[0.4em]" role="separator">
       <span>· · ·</span>
     </div>
   )
@@ -227,7 +227,7 @@ function Image({block, did}: {block: LeafletImageBlock; did: string}) {
   const cdnUrl = `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${block.image.ref.$link}@jpeg`
   return (
     <figure className="my-3 lg:my-5">
-      <div className="overflow-hidden rounded-xl lg:rounded-2xl border border-[#1e1e1e] bg-[#0e0e10] shadow-xl shadow-black/30">
+      <div className="overflow-hidden rounded-xl lg:rounded-2xl border border-[var(--n-1e1e1e)] bg-[var(--n-0e0e10)] shadow-xl shadow-black/30">
         <img
           src={cdnUrl}
           alt={block.alt ?? ''}
@@ -238,7 +238,7 @@ function Image({block, did}: {block: LeafletImageBlock; did: string}) {
         />
       </div>
       {block.alt && (
-        <figcaption className="text-center font-mono text-[12px] tracking-[0.04em] text-[#6c6c74] mt-3">
+        <figcaption className="text-center font-mono text-[12px] tracking-[0.04em] text-[var(--n-6c6c74)] mt-3">
           {block.alt}
         </figcaption>
       )}
@@ -255,15 +255,15 @@ function Website({block, did}: {block: LeafletWebsiteBlock; did: string}) {
       href={block.src}
       target="_blank"
       rel="noopener noreferrer"
-      className="group my-2 flex items-center gap-4 rounded-xl border border-[#1e1e1e] bg-[#0f0f10] p-4 transition-colors hover:bg-[#141416] hover:border-[#2c2c32]">
+      className="group my-2 flex items-center gap-4 rounded-xl border border-[var(--n-1e1e1e)] bg-[var(--n-0f0f10)] p-4 transition-colors hover:bg-[var(--n-141416)] hover:border-[var(--n-2c2c32)]">
       <div className="flex-1 min-w-0">
-        <h3 className="font-display text-[17px] text-[#e4e4e7] truncate group-hover:text-[#4a9eff] transition-colors">
+        <h3 className="font-display text-[17px] text-[var(--n-e4e4e7)] truncate group-hover:text-[#4a9eff] transition-colors">
           {block.title || block.src}
         </h3>
         {block.description && (
-          <p className="font-sans text-[14px] leading-snug text-[#8b8b93] mt-1 line-clamp-2">{block.description}</p>
+          <p className="font-sans text-[14px] leading-snug text-[var(--n-8b8b93)] mt-1 line-clamp-2">{block.description}</p>
         )}
-        <p className="font-mono text-[11px] text-[#5a5a62] mt-2 uppercase tracking-[0.1em] truncate">
+        <p className="font-mono text-[11px] text-[var(--n-5a5a62)] mt-2 uppercase tracking-[0.1em] truncate">
           {(() => { try { return new URL(block.src).hostname.replace(/^www\./, '') } catch { return block.src } })()}
         </p>
       </div>
@@ -275,8 +275,8 @@ function Website({block, did}: {block: LeafletWebsiteBlock; did: string}) {
 function PostError() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-6">
-      <p className="font-mono text-[13px] tracking-[0.12em] uppercase text-[#555] mb-4">404</p>
-      <h1 className="font-display text-[40px] md:text-[56px] text-[#f0f0f0] leading-tight">
+      <p className="font-mono text-[13px] tracking-[0.12em] uppercase text-[var(--n-555555)] mb-4">404</p>
+      <h1 className="font-display text-[40px] md:text-[56px] text-[var(--n-f0f0f0)] leading-tight">
         That post wandered off.
       </h1>
       <div className="py-10">

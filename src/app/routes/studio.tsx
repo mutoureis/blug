@@ -251,19 +251,19 @@ export default function StudioPage() {
   if (!authed) {
     return (
       <div className="max-w-md mx-auto px-5 py-16">
-        <div className="rounded-2xl border border-[#1f1f1f] bg-[#121212] p-6">
+        <div className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-6">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#4a9eff] mb-2">
             Private Publisher
           </p>
-          <h1 className="font-display text-[28px] text-[#f0f0f0] tracking-[-0.02em] mb-1">
+          <h1 className="font-display text-[28px] text-[var(--n-f0f0f0)] tracking-[-0.02em] mb-1">
             Mutho Studio.
           </h1>
-          <p className="text-[14px] text-[#777] mb-6">
+          <p className="text-[14px] text-[var(--n-777777)] mb-6">
             Satu pintu untuk Bluesky, Threads, X, Zeens Gallery, dan Leaflet Writing.
           </p>
 
           {actionData && !actionData.ok && (
-            <div className="mb-4 rounded-xl border border-[#451a1a] bg-[#1f1010] px-3.5 py-2.5 text-[13px] text-[#f87171]">
+            <div className="mb-4 rounded-xl border border-[#451a1a] bg-[var(--n-1f1010)] px-3.5 py-2.5 text-[13px] text-[#f87171]">
               {actionData.error}
             </div>
           )}
@@ -271,7 +271,7 @@ export default function StudioPage() {
           <Form method="post" className="space-y-4">
             <input type="hidden" name="intent" value="login" />
             <div>
-              <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
                 Studio Password
               </label>
               <input
@@ -280,13 +280,13 @@ export default function StudioPage() {
                 required
                 autoFocus
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] px-3.5 py-2.5 text-[15px] text-[#f0f0f0] outline-none focus:border-[#4a9eff]"
+                className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2.5 text-[15px] text-[var(--n-f0f0f0)] outline-none focus:border-[#4a9eff]"
               />
             </div>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-xl bg-[#4a9eff] px-4 py-2.5 font-mono text-[13px] font-medium text-[#0a0a0a] hover:opacity-90 disabled:opacity-50 transition-opacity">
+              className="w-full rounded-xl bg-[#4a9eff] px-4 py-2.5 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
               {isSubmitting ? 'Memeriksa...' : 'Masuk ke Studio'}
             </button>
           </Form>
@@ -303,7 +303,7 @@ export default function StudioPage() {
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#4a9eff]">
             Control Center
           </p>
-          <h1 className="font-display text-[28px] text-[#f0f0f0] leading-tight tracking-[-0.02em]">
+          <h1 className="font-display text-[28px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em]">
             Mutho Studio<span className="text-[#4a9eff]">.</span>
           </h1>
         </div>
@@ -311,7 +311,7 @@ export default function StudioPage() {
           <input type="hidden" name="intent" value="logout" />
           <button
             type="submit"
-            className="rounded-full border border-[#222] bg-[#141414] px-3.5 py-1.5 font-mono text-[11px] text-[#888] hover:text-[#f0f0f0] transition-colors">
+            className="rounded-full border border-[var(--n-222222)] bg-[var(--n-141414)] px-3.5 py-1.5 font-mono text-[11px] text-[var(--n-888888)] hover:text-[var(--n-f0f0f0)] transition-colors">
             Keluar
           </button>
         </Form>
@@ -329,14 +329,14 @@ export default function StudioPage() {
         <div
           className={`mb-5 rounded-2xl border p-4 text-[14px] ${
             actionData.ok
-              ? 'border-[#1e3a5f] bg-[#0f1722] text-[#e0e0e0]'
-              : 'border-[#451a1a] bg-[#1f1010] text-[#f87171]'
+              ? 'border-[#1e3a5f] bg-[var(--n-0f1722)] text-[var(--n-e0e0e0)]'
+              : 'border-[#451a1a] bg-[var(--n-1f1010)] text-[#f87171]'
           }`}>
           {actionData.ok ? (
             <div className="space-y-1.5">
-              <p className="font-medium text-[#f0f0f0]">{actionData.message}</p>
+              <p className="font-medium text-[var(--n-f0f0f0)]">{actionData.message}</p>
               {actionData.kind === 'status' && actionData.extras.length > 0 && (
-                <ul className="font-mono text-[12px] text-[#888] space-y-0.5">
+                <ul className="font-mono text-[12px] text-[var(--n-888888)] space-y-0.5">
                   {actionData.extras.map((ex, idx) => (
                     <li key={idx}>• {ex}</li>
                   ))}
@@ -369,7 +369,7 @@ export default function StudioPage() {
       )}
 
       {/* 3-Tab Switcher */}
-      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[#1f1f1f] bg-[#111] p-1 mb-6">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-111111)] p-1 mb-6">
         {(
           [
             {id: 'status', label: 'Status'},
@@ -383,8 +383,8 @@ export default function StudioPage() {
             onClick={() => setTab(item.id)}
             className={`flex items-center justify-center rounded-xl py-2 font-mono text-[12px] tracking-wide transition-colors ${
               tab === item.id
-                ? 'bg-[#1c1c1c] text-[#f0f0f0] border border-[#2a2a2a]'
-                : 'text-[#666] hover:text-[#aaa]'
+                ? 'bg-[var(--n-1c1c1c)] text-[var(--n-f0f0f0)] border border-[var(--n-2a2a2a)]'
+                : 'text-[var(--n-666666)] hover:text-[var(--n-aaaaaa)]'
             }`}>
             {item.label}
           </button>
@@ -397,12 +397,12 @@ export default function StudioPage() {
           method="post"
           encType="multipart/form-data"
           onSubmit={e => handleCompressedSubmit(e, 'images', 4)}
-          className="rounded-2xl border border-[#1f1f1f] bg-[#121212] p-5 space-y-4">
+          className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-5 space-y-4">
           <input type="hidden" name="intent" value="status" />
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="font-mono text-[11px] uppercase tracking-wider text-[#666]">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
                 Catatan Harian
               </label>
               <span
@@ -411,7 +411,7 @@ export default function StudioPage() {
                     ? 'text-[#f87171]'
                     : statusText.length > 280
                       ? 'text-[#fbbf24]'
-                      : 'text-[#555]'
+                      : 'text-[var(--n-555555)]'
                 }`}>
                 {statusText.length}/300
               </span>
@@ -422,12 +422,12 @@ export default function StudioPage() {
               value={statusText}
               onChange={e => setStatusText(e.target.value)}
               placeholder="Apa yang sedang kamu pikirkan atau kerjakan hari ini?"
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] p-3.5 text-[15px] text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] p-3.5 text-[15px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Lampiran Gambar (Opsional, maks. 4)
             </label>
             <input
@@ -436,7 +436,7 @@ export default function StudioPage() {
               accept="image/*"
               multiple
               onChange={e => handlePreviewList(e.target.files, setStatusPreviews)}
-              className="block w-full text-[13px] text-[#888] file:mr-3 file:rounded-lg file:border-0 file:bg-[#1e1e1e] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[#e0e0e0]"
+              className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
             />
             {statusPreviews.length > 0 && (
               <div className="grid grid-cols-2 gap-2.5 mt-3">
@@ -445,13 +445,13 @@ export default function StudioPage() {
                     <img
                       src={src}
                       alt=""
-                      className="h-28 w-full object-cover rounded-xl border border-[#242424]"
+                      className="h-28 w-full object-cover rounded-xl border border-[var(--n-242424)]"
                     />
                     <input
                       type="text"
                       name={`alt${idx}`}
                       placeholder={`Alt text foto ${idx + 1}`}
-                      className="w-full rounded-lg border border-[#222] bg-[#0a0a0a] px-2.5 py-1 text-[12px] text-[#ccc] outline-none focus:border-[#4a9eff]"
+                      className="w-full rounded-lg border border-[var(--n-222222)] bg-[var(--n-0a0a0a)] px-2.5 py-1 text-[12px] text-[var(--n-cccccc)] outline-none focus:border-[#4a9eff]"
                     />
                   </div>
                 ))}
@@ -459,15 +459,15 @@ export default function StudioPage() {
             )}
           </div>
 
-          <div className="border-t border-[#1d1d1d] pt-3.5 space-y-2.5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#666]">
+          <div className="border-t border-[var(--n-1d1d1d)] pt-3.5 space-y-2.5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
               Cross-Post Otomatis
             </p>
-            <label className="flex items-center justify-between rounded-xl border border-[#222] bg-[#0d0d0d] px-3.5 py-2.5 cursor-pointer">
-              <span className="text-[14px] text-[#d4d4d8]">
+            <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
+              <span className="text-[14px] text-[var(--n-d4d4d8)]">
                 Teruskan ke Threads
                 {!platforms?.threads && (
-                  <span className="ml-2 font-mono text-[11px] text-[#555]">(belum diatur)</span>
+                  <span className="ml-2 font-mono text-[11px] text-[var(--n-555555)]">(belum diatur)</span>
                 )}
               </span>
               <input
@@ -479,11 +479,11 @@ export default function StudioPage() {
               />
             </label>
 
-            <label className="flex items-center justify-between rounded-xl border border-[#222] bg-[#0d0d0d] px-3.5 py-2.5 cursor-pointer">
-              <span className="text-[14px] text-[#d4d4d8]">
+            <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
+              <span className="text-[14px] text-[var(--n-d4d4d8)]">
                 Teruskan ke X (Twitter)
                 {!platforms?.x && (
-                  <span className="ml-2 font-mono text-[11px] text-[#555]">(belum diatur)</span>
+                  <span className="ml-2 font-mono text-[11px] text-[var(--n-555555)]">(belum diatur)</span>
                 )}
               </span>
               <input
@@ -499,7 +499,7 @@ export default function StudioPage() {
           <button
             type="submit"
             disabled={isSubmitting || statusText.length > 300}
-            className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[#0a0a0a] hover:opacity-90 disabled:opacity-50 transition-opacity">
+            className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
             {isCompressing ? 'Mengompres foto...' : isSubmitting ? 'Menerbitkan...' : 'Publish ke Bluesky'}
           </button>
         </Form>
@@ -511,11 +511,11 @@ export default function StudioPage() {
           method="post"
           encType="multipart/form-data"
           onSubmit={e => handleCompressedSubmit(e, 'photos', 4)}
-          className="rounded-2xl border border-[#1f1f1f] bg-[#121212] p-5 space-y-4">
+          className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-5 space-y-4">
           <input type="hidden" name="intent" value="photo" />
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Pilih Foto (Maks. 4 per post)
             </label>
             <input
@@ -525,7 +525,7 @@ export default function StudioPage() {
               multiple
               required
               onChange={e => handlePreviewList(e.target.files, setPhotoPreviews)}
-              className="block w-full text-[13px] text-[#888] file:mr-3 file:rounded-lg file:border-0 file:bg-[#1e1e1e] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[#e0e0e0]"
+              className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
             />
             {photoPreviews.length > 0 && (
               <div className="grid grid-cols-2 gap-2.5 mt-3">
@@ -534,7 +534,7 @@ export default function StudioPage() {
                     key={idx}
                     src={src}
                     alt=""
-                    className="h-32 w-full object-cover rounded-xl border border-[#242424]"
+                    className="h-32 w-full object-cover rounded-xl border border-[var(--n-242424)]"
                   />
                 ))}
               </div>
@@ -542,31 +542,31 @@ export default function StudioPage() {
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Caption / Cerita Singkat
             </label>
             <textarea
               name="caption"
               rows={2}
               placeholder="Catatan di balik foto ini..."
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] p-3 text-[14px] text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] p-3 text-[14px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Alt Text (Deskripsi Foto)
             </label>
             <input
               type="text"
               name="alt"
               placeholder="Mis. Kopi sore di Depok..."
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] px-3.5 py-2.5 text-[14px] text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2.5 text-[14px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
-          <label className="flex items-center justify-between rounded-xl border border-[#222] bg-[#0d0d0d] px-3.5 py-2.5 cursor-pointer">
-            <span className="text-[14px] text-[#d4d4d8]">
+          <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
+            <span className="text-[14px] text-[var(--n-d4d4d8)]">
               Ikut tampilkan di feed Bluesky
             </span>
             <input
@@ -580,7 +580,7 @@ export default function StudioPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[#0a0a0a] hover:opacity-90 disabled:opacity-50 transition-opacity">
+            className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
             {isCompressing
               ? 'Mengompres foto...'
               : isSubmitting
@@ -596,11 +596,11 @@ export default function StudioPage() {
           method="post"
           encType="multipart/form-data"
           onSubmit={e => handleCompressedSubmit(e, 'cover', 1)}
-          className="rounded-2xl border border-[#1f1f1f] bg-[#121212] p-5 space-y-4">
+          className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-5 space-y-4">
           <input type="hidden" name="intent" value="writing" />
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Judul Tulisan
             </label>
             <input
@@ -608,24 +608,24 @@ export default function StudioPage() {
               name="title"
               required
               placeholder="Judul artikel..."
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] px-3.5 py-2.5 font-display text-[18px] text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2.5 font-display text-[18px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Ringkasan Singkat (SEO & Pratinjau)
             </label>
             <input
               type="text"
               name="description"
               placeholder="Satu atau dua kalimat pengantar..."
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] px-3.5 py-2 text-[14px] text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2 text-[14px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Gambar Sampul (Opsional)
             </label>
             <input
@@ -636,23 +636,23 @@ export default function StudioPage() {
                 const file = e.target.files?.[0]
                 setCoverPreview(file ? URL.createObjectURL(file) : null)
               }}
-              className="block w-full text-[13px] text-[#888] file:mr-3 file:rounded-lg file:border-0 file:bg-[#1e1e1e] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[#e0e0e0]"
+              className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
             />
             {coverPreview && (
               <img
                 src={coverPreview}
                 alt=""
-                className="mt-2.5 h-36 w-full object-cover rounded-xl border border-[#242424]"
+                className="mt-2.5 h-36 w-full object-cover rounded-xl border border-[var(--n-242424)]"
               />
             )}
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="font-mono text-[11px] uppercase tracking-wider text-[#666]">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
                 Isi Tulisan (Markdown)
               </label>
-              <span className="font-mono text-[10px] text-[#555]">
+              <span className="font-mono text-[10px] text-[var(--n-555555)]">
                 # Heading • **bold** • *italic* • &gt; Quote
               </span>
             </div>
@@ -661,26 +661,26 @@ export default function StudioPage() {
               rows={11}
               required
               placeholder={`## Subjudul\n\nTulis ceritamu di sini. Mendukung **tebal**, *miring*, [tautan](https://mutho.my.id), kutipan (>), dan daftar (- item).`}
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] p-3.5 font-sans text-[15px] leading-relaxed text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] p-3.5 font-sans text-[15px] leading-relaxed text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[#666] mb-1.5">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
               Tags (Pisahkan dengan koma)
             </label>
             <input
               type="text"
               name="tags"
               placeholder="coffee, philosophy, life"
-              className="w-full rounded-xl border border-[#242424] bg-[#0a0a0a] px-3.5 py-2 font-mono text-[13px] text-[#f0f0f0] placeholder-[#444] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2 font-mono text-[13px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[#0a0a0a] hover:opacity-90 disabled:opacity-50 transition-opacity">
+            className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
             {isCompressing
               ? 'Mengompres sampul...'
               : isSubmitting
@@ -695,9 +695,9 @@ export default function StudioPage() {
 
 function StatusPill({label, active}: {label: string; active: boolean}) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f1f1f] bg-[#121212] px-3 py-1 font-mono text-[11px] text-[#999]">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] px-3 py-1 font-mono text-[11px] text-[var(--n-999999)]">
       <span
-        className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-[#4ade80]' : 'bg-[#444]'}`}
+        className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-[#4ade80]' : 'bg-[var(--n-444444)]'}`}
       />
       {label}
     </span>
