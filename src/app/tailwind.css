@@ -498,3 +498,13 @@ body, .font-sans, .font-mono { font-family: system-ui, sans-serif; }
 .box { display: block; background: var(--n-111111); border: 1px solid var(--n-1e1e1e); border-radius: 14px; padding: 16px; }
 .narrow { width: 100%; max-width: 720px; margin: 0 auto; padding: 12px 20px 32px; }
 body::before { display: none; }
+
+/* Halaman tulisan: berlaku untuk semua post, lama maupun baru */
+.post { max-width: 680px; overflow-wrap: break-word; }
+.post-body .post-text, .post-body li { font-size: 17px; line-height: 1.8; color: var(--n-post); }
+.post-body h1, .post-body h2, .post-body h3 { font-family: ui-serif, Georgia, serif; font-weight: 500; line-height: 1.3; margin-top: 12px; }
+.post-body h1 { font-size: 28px; }
+.post-body h2 { font-size: 23px; }
+.post-body h3 { font-size: 19px; }
+:root { --n-post: #cfcfd4; }
+:root[data-theme='light'] { --n-post: #2b2f36; }
