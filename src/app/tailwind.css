@@ -508,3 +508,10 @@ body::before { display: none; }
 .post-body h3 { font-size: 19px; }
 :root { --n-post: #cfcfd4; }
 :root[data-theme='light'] { --n-post: #2b2f36; }
+
+/* Home di desktop: kolom kiri diam, hanya kolom kanan yang di-scroll */
+@media (min-width: 1024px) {
+  .home-grid { height: calc(100dvh - 62px); overflow: hidden; grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
+  .home-left, .home-right { min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 48px; }
+  .home-left { padding: 12px 0 48px 12px; margin: -12px 0 0 -12px; }
+}
