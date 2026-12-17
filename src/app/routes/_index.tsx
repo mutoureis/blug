@@ -7,7 +7,6 @@ import type {LeafletDocument} from 'src/types'
 import {getDid} from '../../atproto/getDid.js'
 import {NowPlayingWidget, NowPlayingCard} from '../components/now-playing-widget.js'
 import {formatDate} from '../lib/post-utils.js'
-import {VisitBadge} from '../components/visit-badge.js'
 import {ResilientImage} from '../components/resilient-image.js'
 import {
   getCachedGallery,
@@ -163,7 +162,6 @@ export const loader = async () => {
 }
 
 const LANGUAGES = ['Indonesian', 'English', 'Turkish', 'Arabic']
-const INTERESTS = ['coffee', 'manga', 'anime', 'movies', 'books', 'JRPGs', 'philosophy', 'psychology']
 
 export default function About() {
   const {post, photo, presence} = useLoaderData<typeof loader>()
@@ -173,27 +171,12 @@ export default function About() {
 
       {/* ── Kolom kiri: profil (menempel saat scroll di desktop) ── */}
       <aside className="lg:sticky lg:top-28 lg:self-start">
-        {/* Penghitung pengunjung: pojok kanan atas (di desktop pindah ke header, lihat root.tsx) */}
-        <div className="flex justify-end mb-3 sm:hidden">
-          <VisitBadge />
-        </div>
 
         <Hero initial={presence as unknown as LanyardData | null} />
 
-        <ul className="flex flex-wrap gap-1.5 mb-5 lg:mb-6" aria-label="Interests">
-          {INTERESTS.map(tag => (
-            <li
-              key={tag}
-              className="font-mono text-[12px] text-[var(--n-cfcfd6)] rounded-full border border-[var(--n-1e1e1e)] px-2.5 py-1"
-              style={{background: 'rgba(var(--ink),0.04)'}}>
-              {tag}
-            </li>
-          ))}
-        </ul>
-
         <p className="font-sans text-[15px] sm:text-[16px] text-[var(--n-c9c9cf)] leading-[1.75] max-w-[540px] lg:max-w-none mb-6 lg:mb-8">
-          Mutho is a coffee addict who loves to ramble about the things above. This site is his
-          personal space to write about whatever else is on his mind.
+          A vagabond, forever teacher and student. A coffee addict who loves to ramble about coffee,
+          manga, anime, movies, books, JRPGs, philosophy, and psychology.
         </p>
 
         {/* Now playing — di HP & desktop tampil di sini (kartu lengkap dengan progress) */}
@@ -299,10 +282,9 @@ function Hero({initial}: {initial: LanyardData | null}) {
         )}
 
         <div className="min-w-0">
-          <h1 className="font-display text-[52px] sm:text-[68px] lg:text-[80px] leading-none text-[var(--n-f0f0f0)] tracking-[-0.045em]">
+          <h1 className="font-display text-[52px]  leading-none text-[var(--n-f0f0f0)] tracking-[-0.045em]">
             Mutho<span className="text-[#4a9eff]">.</span>
           </h1>
-          <p className="font-mono text-[13px] lg:text-[14px] text-[var(--n-8b8b93)] mt-1.5">A Vagabond</p>
           {statusMeta && (
             <p className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-2 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full shrink-0" style={{background: statusMeta.color}} />
@@ -360,7 +342,7 @@ const DIM_OVERLAY = {background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rg
 const TEXT_SHADOW = {textShadow: '0 1px 8px rgba(0,0,0,0.65)'}
 
 function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto | null}) {
-  const cardCls = 'relative block h-[168px] lg:h-[210px] rounded-2xl border border-[#1e1e1e] bg-[#111111] overflow-hidden transition-transform active:scale-[0.98] lg:hover:border-[#2c2c32]'
+  const cardCls = 'relative block h-[168px] lg:h-[210px] rounded-2xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] overflow-hidden transition-transform active:scale-[0.98] lg:hover:border-[#2c2c32]'
   return (
     <div className="grid grid-cols-2 gap-2.5 lg:gap-4 mb-8 lg:mb-14">
       {post ? (
@@ -370,7 +352,7 @@ function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto |
             <ResilientImage src={post.image} className="absolute inset-0 w-full h-full object-cover" style={IMG_DIM} />
             <div className="absolute inset-0" style={DIM_OVERLAY} aria-hidden="true" />
             <span
-              className="absolute top-3 left-3.5 lg:top-4 lg:left-5 font-mono text-[10px] lg:text-[11px] tracking-[0.16em] uppercase text-[#f0f0f0]"
+              className="absolute top-3 left-3.5 lg:top-4 lg:left-5 font-mono text-[10px] lg:text-[11px]  text-[#f0f0f0]"
               style={{textShadow: '0 1px 6px rgba(0,0,0,0.7)'}}>
               Latest writing
             </span>
@@ -381,10 +363,10 @@ function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto |
           </Link>
         ) : (
           <Link to={`/posts/${post.rkey}`} prefetch="intent" className={`${cardCls} p-3.5 lg:p-5 flex flex-col justify-between`}>
-            <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#4a9eff]">Latest writing</span>
+            <span className="font-mono text-[10px]  text-[#4a9eff]">Latest writing</span>
             <div>
-              <h3 className="font-display text-[18px] lg:text-[21px] leading-snug text-[#f0f0f0] line-clamp-4">{post.title}</h3>
-              <p className="font-mono text-[11px] text-[#666] mt-2">{formatDate(post.publishedAt)}</p>
+              <h3 className="font-display text-[18px] lg:text-[21px] leading-snug text-[var(--n-f0f0f0)] line-clamp-4">{post.title}</h3>
+              <p className="font-mono text-[11px] text-[var(--n-8b8b93)] mt-2">{formatDate(post.publishedAt)}</p>
             </div>
           </Link>
         )
@@ -402,7 +384,7 @@ function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto |
           />
           <div className="absolute inset-0" style={DIM_OVERLAY} aria-hidden="true" />
           <span
-            className="absolute top-3 left-3.5 lg:top-4 lg:left-5 font-mono text-[10px] lg:text-[11px] tracking-[0.16em] uppercase text-[#f0f0f0]"
+            className="absolute top-3 left-3.5 lg:top-4 lg:left-5 font-mono text-[10px] lg:text-[11px]  text-[#f0f0f0]"
             style={{textShadow: '0 1px 6px rgba(0,0,0,0.7)'}}>
             Latest photo
           </span>

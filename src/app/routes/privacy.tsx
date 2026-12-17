@@ -25,7 +25,7 @@ function UL({children}: {children: React.ReactNode}) {
 export default function Privacy() {
   return (
     <div className="mx-auto w-full max-w-[720px] px-6 py-12 sm:py-16">
-      <h1 className="font-display text-[42px] md:text-[52px] leading-tight mb-2">Kebijakan Privasi</h1>
+      <h1 className="pg">Kebijakan Privasi</h1>
       <p className="font-mono text-xs text-[var(--n-888888)] mb-8">Terakhir diperbarui: {UPDATED}</p>
 
       <P>

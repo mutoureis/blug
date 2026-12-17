@@ -113,7 +113,7 @@ export default function Posts() {
 
   return (
     <div
-      className="max-w-2xl mx-auto px-6 py-7"
+      className="narrow"
       style={{minHeight: 'calc(100vh - 52px - 48px)'}}>
       <script
         type="application/ld+json"
@@ -124,7 +124,7 @@ export default function Posts() {
         ← Writing
       </Link>
 
-      <h1 className="font-display text-[38px] md:text-[46px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em] mb-2">
+      <h1 className="font-display text-[38px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em] mb-2">
         {post.title}
       </h1>
 

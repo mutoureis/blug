@@ -255,7 +255,7 @@ export default function StudioPage() {
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#4a9eff] mb-2">
             Private Publisher
           </p>
-          <h1 className="font-display text-[28px] text-[var(--n-f0f0f0)] tracking-[-0.02em] mb-1">
+          <h1 className="font-display text-[44px] text-[var(--n-f0f0f0)] tracking-[-0.02em] mb-1">
             Mutho Studio.
           </h1>
           <p className="text-[14px] text-[var(--n-777777)] mb-6">
@@ -303,7 +303,7 @@ export default function StudioPage() {
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#4a9eff]">
             Control Center
           </p>
-          <h1 className="font-display text-[28px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em]">
+          <h1 className="font-display text-[44px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em]">
             Mutho Studio<span className="text-[#4a9eff]">.</span>
           </h1>
         </div>

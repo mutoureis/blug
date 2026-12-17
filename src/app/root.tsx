@@ -16,7 +16,6 @@ import {json, LinksFunction} from '@remix-run/node'
 import styles from './tailwind.css?url'
 import {getProfile} from 'src/atproto'
 import {AppBskyActorDefs} from '@atproto/api'
-import {SocialSheet} from './components/social-sheet.js'
 import {VisitBadge} from './components/visit-badge.js'
 
 export const links: LinksFunction = () => [
@@ -39,7 +38,7 @@ export const loader = async () => {
   }
 }
 
-const PAGE_ORDER = ['/', '/blog', '/gallery']
+const PAGE_ORDER = ['/', '/blog', '/gallery', '/social']
 
 export function Layout({children}: {children: React.ReactNode}) {
   const data = useLoaderData<{profile: AppBskyActorDefs.ProfileViewDetailed | null}>()
@@ -61,22 +60,16 @@ export function Layout({children}: {children: React.ReactNode}) {
   const dragging = React.useRef(false)
   const swipeBlocked = React.useRef(false)
   const [dragOffset, setDragOffset] = React.useState(0)
-  const [contactOpen, setContactOpen] = React.useState(false)
 
   const navItems: NavItemDef[] = [
-    {key: 'home', label: 'Home', icon: 'home', href: '/', selected: location.pathname === '/'},
-    {key: 'blog', label: 'Writing', icon: 'blog', href: '/blog', selected: isOn('/blog')},
-    {key: 'gallery', label: 'Gallery', icon: 'gallery', href: '/gallery', selected: isOn('/gallery')},
-    {key: 'social', label: 'Social', icon: 'social', selected: contactOpen, onClick: () => setContactOpen(o => !o)},
+    {key: 'home', label: 'Home', href: '/', selected: location.pathname === '/'},
+    {key: 'blog', label: 'Writing', href: '/blog', selected: isOn('/blog')},
+    {key: 'gallery', label: 'Gallery', href: '/gallery', selected: isOn('/gallery')},
+    {key: 'social', label: 'Social', href: '/social', selected: isOn('/social')},
   ]
 
   React.useEffect(() => {
-    setContactOpen(false)
-  }, [location.pathname])
-
-  React.useEffect(() => {
-    // Jangan ada swipe antar halaman saat menu Social terbuka
-    if (!isMainPage || contactOpen) return
+        if (!isMainPage) return
 
     const onTouchStart = (e: TouchEvent) => {
       // Jangan aktifkan page swipe kalau lightbox sedang terbuka
@@ -132,7 +125,7 @@ export function Layout({children}: {children: React.ReactNode}) {
       document.removeEventListener('touchmove', onTouchMove)
       document.removeEventListener('touchend', onTouchEnd)
     }
-  }, [isMainPage, contactOpen, currentIndex, navigate])
+  }, [isMainPage, currentIndex, navigate])
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -153,53 +146,26 @@ export function Layout({children}: {children: React.ReactNode}) {
       </head>
       <body
         className="flex flex-col min-h-screen bg-[var(--n-0a0a0a)] text-[var(--n-f0f0f0)] antialiased font-sans pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
-        {/* Ambient gradient mesh, sits below the existing film-grain layer (tailwind.css body::before) */}
-        <div className="bg-mesh" aria-hidden="true" />
 
         {/* Scroll progress bar */}
         <div id="scroll-progress" className="fixed top-0 left-0 h-[2px] bg-[#4a9eff] z-[200] w-0 transition-[width] duration-100" />
 
         <div className="flex flex-col flex-1">
           {/* NAV — cuma dipakai di desktop, karena mobile udah dihandle pill bawah */}
-          <header
-            className="hidden sm:block sticky top-0 z-50 border-b border-[var(--n-1a1a1a)]"
-            style={{background: 'rgba(var(--paper),0.8)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
-
-            {/* Lebar & padding sama persis dengan konten halaman (max 1120px) supaya brand/visitor sejajar dengan isi */}
-            <div className="mx-auto w-full max-w-[1120px] px-6 md:px-14 lg:px-10 h-16 flex items-center justify-between">
-
-              {/* ── Kiri: Brand ── */}
-              <Link to="/" prefetch="intent" className="flex flex-1 items-center gap-2 group sm:gap-2.5">
-                <span className="font-display text-[20px] lg:text-[22px] text-[var(--n-f0f0f0)] hidden sm:inline tracking-[-0.01em]">
-                  mutho<span className="text-[#4a9eff]">.</span>my<span className="text-[#4a9eff]">.</span>id
-                </span>
-              </Link>
-
-              {/* ── Desktop: pill nav nempel di header ── */}
-              <nav className="hidden sm:flex items-center gap-1 rounded-full p-1 border border-[var(--n-1f1f1f)]"
-                style={{background: 'rgba(var(--ink),0.03)'}}>
-                {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
-              </nav>
-
-              {/* ── Kanan: jumlah pengunjung (desktop). Di HP badge-nya ada di halaman beranda. ── */}
-              <div className="flex flex-1 justify-end">
-                <ThemeButton />
-                <VisitBadge />
-              </div>
-            </div>
+          <header className="mx-auto w-full max-w-[1080px] px-5 py-4 flex items-center justify-between">
+            <Link to="/" className="font-display text-[20px]">
+              mutho<span className="text-[#4a9eff]">.</span>my<span className="text-[#4a9eff]">.</span>id
+            </Link>
+            <nav className="hidden sm:flex gap-1">
+              {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
+            </nav>
+            <ThemeButton />
           </header>
 
-          <ThemeButton className="sm:hidden absolute top-3 left-4 z-40" />
-
           {/* ── Mobile: pill nav ngambang di bawah layar ── */}
-          <nav className="sm:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50
-            flex items-center gap-1 rounded-full p-1 border border-[var(--n-242424)] shadow-2xl shadow-black/50"
-            style={{background: 'rgba(var(--paper),0.9)', backdropFilter: 'blur(16px)'}}>
+          <nav className="sm:hidden fixed inset-x-0 bottom-0 z-50 flex justify-around border-t border-[var(--n-1e1e1e)] bg-[var(--n-111111)] px-2 pt-2 pb-[calc(8px+env(safe-area-inset-bottom,0px))]">
             {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
           </nav>
-
-          {/* ── Menu Social: bottom sheet di HP, popover di desktop ── */}
-          <SocialSheet open={contactOpen} onClose={() => setContactOpen(false)} />
 
           {/* Konten — live drag transform saat swipe, plus fade halus tiap ganti halaman/loader jalan */}
           <main
@@ -214,6 +180,13 @@ export function Layout({children}: {children: React.ReactNode}) {
             }}>
             {children}
           </main>
+
+          <footer className="mx-auto w-full max-w-[720px] px-5 py-6 flex items-center justify-between text-[13px] text-[var(--n-8b8b93)]">
+            <span>
+              <Link to="/privacy">Privacy</Link> · <Link to="/studio">Studio</Link>
+            </span>
+            <VisitBadge />
+          </footer>
         </div>
 
         <ScrollRestoration />
@@ -251,58 +224,12 @@ export default function App() {
   return <Outlet />
 }
 
-type NavIconName = 'home' | 'blog' | 'gallery' | 'social'
 type NavItemDef = {
   key: string
   label: string
-  icon: NavIconName
   selected: boolean
   href?: string
   onClick?: () => void
-}
-
-function NavIcon({name, className}: {name: NavIconName; className?: string}) {
-  const common = {
-    viewBox: '0 0 24 24',
-    fill: 'none' as const,
-    stroke: 'currentColor',
-    strokeWidth: 1.75,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    className,
-  }
-  switch (name) {
-    case 'home':
-      return (
-        <svg {...common}>
-          <path d="M3 10.5 12 3l9 7.5" />
-          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
-        </svg>
-      )
-    case 'blog':
-      return (
-        <svg {...common}>
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z" />
-          <path d="M14 3v6h6" />
-          <path d="M8.5 13h7M8.5 17h4.5" />
-        </svg>
-      )
-    case 'gallery':
-      return (
-        <svg {...common}>
-          <rect x="3" y="3" width="18" height="18" rx="2.5" />
-          <circle cx="8.5" cy="9" r="1.6" />
-          <path d="M21 16.5l-5.2-5.2a1.5 1.5 0 0 0-2.1 0L5 20" />
-        </svg>
-      )
-    case 'social':
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="4" />
-          <path d="M16 12v1.6a2.6 2.6 0 0 0 5.2 0V12a9.2 9.2 0 1 0-3.6 7.3" />
-        </svg>
-      )
-  }
 }
 
 function PillNavItem({item}: {item: NavItemDef}) {
@@ -311,8 +238,7 @@ function PillNavItem({item}: {item: NavItemDef}) {
     <div className={`flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-full transition-colors sm:flex-row sm:gap-2 sm:px-4 sm:py-2 ${
       item.selected ? 'bg-white/[0.08] text-[var(--n-f0f0f0)]' : 'text-[var(--n-666666)] hover:text-[var(--n-aaaaaa)]'
     }`}>
-      <NavIcon name={item.icon} className={`w-[19px] h-[19px] sm:w-[17px] sm:h-[17px] ${item.selected ? 'text-[#4a9eff]' : ''}`} />
-      <span className="font-mono text-[10px] sm:text-[13px] tracking-[0.04em] leading-none">{item.label}</span>
+      <span className="font-mono text-[14px] tracking-[0.04em] leading-none">{item.label}</span>
     </div>
   )
   if (item.href) {

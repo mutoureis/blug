@@ -10,27 +10,27 @@
   --n-0d0d0d: #0d0d0d;
   --n-0e0e10: #0e0e10;
   --n-0f0f0f: #0f0f0f;
-  --n-0f0f10: #0f0f10;
+  --n-0f0f10: #121214;
   --n-0f1722: #0f1722;
-  --n-101012: #101012;
-  --n-111111: #111111;
-  --n-121212: #121212;
+  --n-101012: #121214;
+  --n-111111: #121214;
+  --n-121212: #121214;
   --n-121214: #121214;
   --n-141414: #141414;
-  --n-141416: #141416;
-  --n-151515: #151515;
+  --n-141416: #121214;
+  --n-151515: #121214;
   --n-161616: #161616;
-  --n-1a1a1a: #1a1a1a;
+  --n-1a1a1a: #222226;
   --n-1c1c1c: #1c1c1c;
-  --n-1c1c1f: #1c1c1f;
+  --n-1c1c1f: #222226;
   --n-1d1d1d: #1d1d1d;
-  --n-1e1e1e: #1e1e1e;
+  --n-1e1e1e: #222226;
   --n-1f1010: #1f1010;
-  --n-1f1f1f: #1f1f1f;
-  --n-222222: #222222;
+  --n-1f1f1f: #222226;
+  --n-222222: #222226;
   --n-232326: #232326;
-  --n-242424: #242424;
-  --n-262626: #262626;
+  --n-242424: #222226;
+  --n-262626: #222226;
   --n-26262a: #26262a;
   --n-2a2a2a: #2a2a2a;
   --n-2a2f36: #2a2f36;
@@ -42,23 +42,23 @@
   --n-3f3f46: #3f3f46;
   --n-444444: #444444;
   --n-4a4a52: #4a4a52;
-  --n-555555: #555555;
+  --n-555555: #97979f;
   --n-5a5a62: #5a5a62;
-  --n-666666: #666666;
+  --n-666666: #97979f;
   --n-6b6b73: #6b6b73;
   --n-6c6c74: #6c6c74;
   --n-71717a: #71717a;
   --n-747f8d: #747f8d;
   --n-777777: #777777;
-  --n-888888: #888888;
-  --n-8b8b93: #8b8b93;
+  --n-888888: #97979f;
+  --n-8b8b93: #97979f;
   --n-999999: #999999;
   --n-9a9aa2: #9a9aa2;
   --n-9aa7b8: #9aa7b8;
   --n-a0a0a8: #a0a0a8;
   --n-a1a1aa: #a1a1aa;
   --n-a8a8b0: #a8a8b0;
-  --n-aaaaaa: #aaaaaa;
+  --n-aaaaaa: #97979f;
   --n-b0b0b0: #b0b0b0;
   --n-b0b0b8: #b0b0b8;
   --n-b8b8c0: #b8b8c0;
@@ -72,7 +72,7 @@
   --n-d8d8d8: #d8d8d8;
   --n-e0e0e0: #e0e0e0;
   --n-e4e4e7: #e4e4e7;
-  --n-f0f0f0: #f0f0f0;
+  --n-f0f0f0: #eeeeee;
   --n-fafafa: #fafafa;
 }
 :root[data-theme='light'] {
@@ -94,17 +94,17 @@
   --n-141416: #ffffff;
   --n-151515: #ffffff;
   --n-161616: #ffffff;
-  --n-1a1a1a: #ffffff;
+  --n-1a1a1a: #e1e4e9;
   --n-1c1c1c: #ffffff;
-  --n-1c1c1f: #e3e3e3;
+  --n-1c1c1f: #e1e4e9;
   --n-1d1d1d: #e3e3e3;
-  --n-1e1e1e: #e2e2e2;
+  --n-1e1e1e: #e1e4e9;
   --n-1f1010: #ffffff;
-  --n-1f1f1f: #e2e2e2;
-  --n-222222: #e0e0e0;
+  --n-1f1f1f: #e1e4e9;
+  --n-222222: #e1e4e9;
   --n-232326: #dedede;
-  --n-242424: #dfdfdf;
-  --n-262626: #dedede;
+  --n-242424: #e1e4e9;
+  --n-262626: #e1e4e9;
   --n-26262a: #dcdcdc;
   --n-2a2a2a: #dbdbdb;
   --n-2a2f36: #d8d8d8;
@@ -116,23 +116,23 @@
   --n-3f3f46: #cccccc;
   --n-444444: #cbcbcb;
   --n-4a4a52: #6b6b73;
-  --n-555555: #6b6b73;
+  --n-555555: #5b6370;
   --n-5a5a62: #6b6b73;
-  --n-666666: #6b6b73;
+  --n-666666: #5b6370;
   --n-6b6b73: #6b6b73;
   --n-6c6c74: #6b6b73;
   --n-71717a: #6b6b73;
   --n-747f8d: #6b6b73;
   --n-777777: #6b6b73;
-  --n-888888: #6b6b73;
-  --n-8b8b93: #6b6b73;
+  --n-888888: #5b6370;
+  --n-8b8b93: #5b6370;
   --n-999999: #66666e;
   --n-9a9aa2: #616169;
   --n-9aa7b8: #56565e;
   --n-a0a0a8: #5b5b63;
   --n-a1a1aa: #595961;
   --n-a8a8b0: #52525a;
-  --n-aaaaaa: #55555d;
+  --n-aaaaaa: #5b6370;
   --n-b0b0b0: #4f4f57;
   --n-b0b0b8: #4b4b53;
   --n-b8b8c0: #42424a;
@@ -146,7 +146,7 @@
   --n-d8d8d8: #27272f;
   --n-e0e0e0: #1f1f27;
   --n-e4e4e7: #191921;
-  --n-f0f0f0: #16161e;
+  --n-f0f0f0: #15171b;
   --n-fafafa: #16161e;
 }
 
@@ -490,3 +490,11 @@ body > * {
     transform: none !important;
   }
 }
+
+body, .font-sans, .font-mono { font-family: system-ui, sans-serif; }
+.font-display { font-family: ui-serif, Georgia, serif; font-weight: 500; }
+.pg { font: 500 3.4rem/1.1 ui-serif, Georgia, serif; letter-spacing: -.02em; margin: 16px 0 4px; }
+.sub { color: var(--n-8b8b93); margin-bottom: 24px; }
+.box { display: block; background: var(--n-111111); border: 1px solid var(--n-1e1e1e); border-radius: 14px; padding: 16px; }
+.narrow { width: 100%; max-width: 720px; margin: 0 auto; padding: 12px 20px 32px; }
+body::before { display: none; }

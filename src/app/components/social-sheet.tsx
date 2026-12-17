@@ -88,7 +88,7 @@ function ArrowOut() {
 type Item = {key: string; label: string; sub: string; href: string; color: string}
 type Group = {title: string; items: Item[]}
 
-const GROUPS: Group[] = [
+export const GROUPS: Group[] = [
   {
     title: 'Community',
     items: [{key: 'discord', label: 'Discord', sub: 'KIKEN server', href: 'https://discord.gg/DNcNBQaqgM', color: '#7c6ff7'}],
@@ -116,7 +116,7 @@ const GROUPS: Group[] = [
   },
 ]
 
-const EMAIL = 'mail@mutho.my.id'
+export const EMAIL = 'mail@mutho.my.id'
 
 const TOTAL_LINKS = GROUPS.reduce((n, g) => n + g.items.length, 0) + 1 // + email
 
