@@ -183,6 +183,7 @@ async function createBskyThread(params: {
   identifier: string
   text: string
   images: {image: AtpBlob; alt: string; aspectRatio?: AspectRatio}[]
+  video?: {blob: AtpBlob; alt: string; aspectRatio?: AspectRatio}
   addCounter: boolean
   firstRkey?: string
   langs?: string[]
@@ -214,7 +215,14 @@ async function createBskyThread(params: {
     if (i === 0 && params.labels) record.labels = params.labels
     if (i === 0 && params.tags && params.tags.length > 0) record.tags = params.tags
 
-    if (i === 0 && params.images.length > 0) {
+    if (i === 0 && params.video) {
+      record.embed = {
+        $type: 'app.bsky.embed.video',
+        video: params.video.blob,
+        ...(params.video.alt ? {alt: params.video.alt} : {}),
+        ...(params.video.aspectRatio ? {aspectRatio: params.video.aspectRatio} : {}),
+      }
+    } else if (i === 0 && params.images.length > 0) {
       record.embed = {
         $type: 'app.bsky.embed.images',
         images: params.images.map(item => ({
@@ -269,19 +277,26 @@ export async function publishSocialStatus(params: {
   files: File[]
   alts: string[]
   aspectRatios: (AspectRatio | undefined)[]
+  videoFile?: File | null
+  videoAlt?: string
+  videoAspectRatio?: AspectRatio
   addCounter: boolean
   crossThreads: boolean
   threadsTag?: string
   crossX: boolean
 }): Promise<PublishStatusResult> {
   const text = params.text.trim()
-  const validFiles = params.files.filter(f => f instanceof File && f.size > 0).slice(0, 4)
+  const validVideo =
+    params.videoFile instanceof File && params.videoFile.size > 0 ? params.videoFile : null
+  const validFiles = validVideo
+    ? []
+    : params.files.filter(f => f instanceof File && f.size > 0).slice(0, 4)
 
-  if (!text && validFiles.length === 0) {
-    throw new Error('Tulis teks atau pilih minimal 1 gambar terlebih dahulu.')
+  if (!text && validFiles.length === 0 && !validVideo) {
+    throw new Error('Tulis teks atau pilih minimal 1 gambar/video terlebih dahulu.')
   }
 
-  const {agent, did, identifier} = await getAuthedAgent()
+  const {agent, did, identifier, service} = await getAuthedAgent()
 
   const uploadedImages: {image: AtpBlob; alt: string; cid: string; aspectRatio?: AspectRatio}[] = []
   for (let i = 0; i < validFiles.length; i++) {
@@ -294,12 +309,41 @@ export async function publishSocialStatus(params: {
     })
   }
 
+  let uploadedVideo:
+    | {blob: AtpBlob; cid: string; alt: string; aspectRatio?: AspectRatio; publicUrl: string}
+    | undefined
+  if (validVideo) {
+    const bytes = new Uint8Array(await validVideo.arrayBuffer())
+    const vidRes = await agent.uploadBlob(bytes, {
+      encoding: validVideo.type || 'video/mp4',
+    })
+    if (!vidRes.success) {
+      throw new Error(`Gagal mengunggah video (${validVideo.name}) ke PDS.`)
+    }
+    const vBlob = vidRes.data.blob as unknown as AtpBlob
+    const vCid = extractBlobCid(vBlob)
+    uploadedVideo = {
+      blob: vBlob,
+      cid: vCid,
+      alt: (params.videoAlt || '').trim(),
+      aspectRatio: params.videoAspectRatio,
+      publicUrl: `${service}/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${vCid}`,
+    }
+  }
+
   const bskyOut = await createBskyThread({
     agent,
     did,
     identifier,
     text,
     images: uploadedImages,
+    video: uploadedVideo
+      ? {
+          blob: uploadedVideo.blob,
+          alt: uploadedVideo.alt,
+          aspectRatio: uploadedVideo.aspectRatio,
+        }
+      : undefined,
     addCounter: params.addCounter,
   })
 
@@ -320,11 +364,13 @@ export async function publishSocialStatus(params: {
       const thOut = await postToThreads({
         text,
         imageUrls,
+        videoUrl: uploadedVideo?.publicUrl,
         topicTag: cleanTag,
         addCounter: params.addCounter,
       })
       const parts: string[] = [`${thOut.count} bagian`]
-      if (imageUrls.length > 1) parts.push(`carousel ${imageUrls.length} foto`)
+      if (uploadedVideo) parts.push('video')
+      else if (imageUrls.length > 1) parts.push(`carousel ${imageUrls.length} foto`)
       if (cleanTag) parts.push(`tag: ${cleanTag}`)
       result.threadsStatus = `Terkirim ke Threads (${parts.join(', ')})`
       if (thOut.url) result.threadsUrl = thOut.url
@@ -354,9 +400,14 @@ export async function publishSocialStatus(params: {
   return result
 }
 
-async function waitForThreadsContainer(creationId: string, accessToken: string) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 1500))
+async function waitForThreadsContainer(
+  creationId: string,
+  accessToken: string,
+  maxAttempts = 10,
+  delayMs = 1500,
+) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, delayMs))
     const statusUrl = `https://graph.threads.net/v1.0/${creationId}?fields=status,error_message&access_token=${encodeURIComponent(accessToken)}`
     const res = await fetch(statusUrl)
     if (!res.ok) continue
@@ -492,6 +543,7 @@ async function getActiveThreadsToken(): Promise<string> {
 async function postToThreads(params: {
   text: string
   imageUrls?: string[]
+  videoUrl?: string
   topicTag?: string
   addCounter?: boolean
 }): Promise<{count: number; url?: string}> {
@@ -502,12 +554,13 @@ async function postToThreads(params: {
   const accessToken = await getActiveThreadsToken()
 
   const imageUrls = (params.imageUrls ?? []).filter(Boolean).slice(0, 20)
+  const videoUrl = params.videoUrl?.trim() || ''
   const chunks = params.text.trim()
     ? splitTextIntoThread(params.text, PLATFORM_LIMITS.threads, {
         mode: 'utf8',
         addCounter: params.addCounter,
       })
-    : imageUrls.length > 0
+    : imageUrls.length > 0 || videoUrl
       ? ['']
       : []
 
@@ -523,7 +576,27 @@ async function postToThreads(params: {
     const chunkText = chunks[i]
     let parentContainerId: string
 
-    if (i === 0 && imageUrls.length > 1) {
+    if (i === 0 && videoUrl) {
+      const createParams = new URLSearchParams({
+        media_type: 'VIDEO',
+        video_url: videoUrl,
+        access_token: accessToken,
+      })
+      if (chunkText) createParams.set('text', chunkText)
+      if (topicTag) createParams.set('topic_tag', topicTag)
+
+      const createRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads`, {
+        method: 'POST',
+        body: createParams,
+      })
+      const createJson = await createRes.json()
+      if (!createRes.ok || !createJson.id) {
+        throw new Error(createJson?.error?.message || `Gagal membuat container video Threads (HTTP ${createRes.status})`)
+      }
+      parentContainerId = String(createJson.id)
+      // Proses transcode video Meta biasanya butuh waktu lebih lama daripada gambar.
+      await waitForThreadsContainer(parentContainerId, accessToken, 20, 2000)
+    } else if (i === 0 && imageUrls.length > 1) {
       // Carousel 2-4 gambar (atau sampai 20)
       const childIds: string[] = []
       for (const imgUrl of imageUrls) {
