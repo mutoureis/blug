@@ -102,6 +102,10 @@ export const action = async ({request}: ActionFunctionArgs) => {
       const files = formData.getAll('images').filter((v): v is File => v instanceof File)
       const alts = [0, 1, 2, 3].map(i => String(formData.get(`alt${i}`) || ''))
       const aspectRatios = parseAspectList(formData, 'aspect', 4)
+      const rawVideo = formData.get('video')
+      const videoFile = rawVideo instanceof File && rawVideo.size > 0 ? rawVideo : null
+      const videoAlt = String(formData.get('videoAlt') || '')
+      const videoAspectRatio = parseAspectList(formData, 'videoAspect', 1)[0]
       const addCounter = formData.get('addCounter') === 'on'
       const crossThreads = formData.get('crossThreads') === 'on'
       const threadsTag = String(formData.get('threadsTag') || '')
@@ -112,6 +116,9 @@ export const action = async ({request}: ActionFunctionArgs) => {
         files,
         alts,
         aspectRatios,
+        videoFile,
+        videoAlt,
+        videoAspectRatio,
         addCounter,
         crossThreads,
         threadsTag,
@@ -389,6 +396,12 @@ export default function StudioPage() {
   /* ── State Tab Status ── */
   const [statusText, setStatusText] = useState('')
   const [statusPhotos, setStatusPhotos] = useState<StagedPhoto[]>([])
+  const [statusVideo, setStatusVideo] = useState<{
+    file: File
+    previewUrl: string
+    alt: string
+    aspectRatio?: AspectRatio
+  } | null>(null)
   const [addCounter, setAddCounter] = useState(true)
   const [crossThreads, setCrossThreads] = useState(Boolean(platforms?.threads))
   const [crossX, setCrossX] = useState(Boolean(platforms?.x))
@@ -421,6 +434,7 @@ export default function StudioPage() {
       if (actionData.kind === 'status') {
         setStatusText('')
         setStatusPhotos([])
+        setStatusVideo(null)
       } else if (actionData.kind === 'photo') {
         setZeensPhotos([])
         setZeensCaption('')
@@ -514,12 +528,21 @@ export default function StudioPage() {
     setIsCompressing(true)
     try {
       formData.delete('images')
-      for (let i = 0; i < statusPhotos.length; i++) {
-        const compressed = await compressImageFile(statusPhotos[i].file)
-        formData.append('images', compressed)
-        formData.set(`alt${i}`, statusPhotos[i].alt)
-        if (statusPhotos[i].aspectRatio) {
-          formData.set(`aspect${i}`, JSON.stringify(statusPhotos[i].aspectRatio))
+      formData.delete('video')
+      if (statusVideo) {
+        formData.set('video', statusVideo.file)
+        formData.set('videoAlt', statusVideo.alt)
+        if (statusVideo.aspectRatio) {
+          formData.set('videoAspect0', JSON.stringify(statusVideo.aspectRatio))
+        }
+      } else {
+        for (let i = 0; i < statusPhotos.length; i++) {
+          const compressed = await compressImageFile(statusPhotos[i].file)
+          formData.append('images', compressed)
+          formData.set(`alt${i}`, statusPhotos[i].alt)
+          if (statusPhotos[i].aspectRatio) {
+            formData.set(`aspect${i}`, JSON.stringify(statusPhotos[i].aspectRatio))
+          }
         }
       }
       submit(formData, {method: 'post', encType: 'multipart/form-data'})
@@ -811,24 +834,98 @@ export default function StudioPage() {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
-                Lampiran Gambar (Opsional)
+                Lampiran Media (Opsional)
               </label>
               <span className="font-mono text-[11px] text-[var(--n-555555)]">
-                {statusPhotos.length} / 4 foto
+                {statusVideo ? '1 video' : `${statusPhotos.length} / 4 foto`}
               </span>
             </div>
 
-            {statusPhotos.length < 4 && (
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={e => {
-                  void addPhotosToList(e.target.files, statusPhotos, setStatusPhotos, 4)
-                  e.target.value = ''
-                }}
-                className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
-              />
+            <div className="flex flex-wrap gap-2">
+              {!statusVideo && statusPhotos.length < 4 && (
+                <label className="cursor-pointer rounded-lg border border-[var(--n-262626)] bg-[var(--n-1a1a1a)] px-3 py-1.5 font-mono text-[12px] text-[var(--n-e0e0e0)] hover:border-[#4a9eff] transition-colors">
+                  + Pilih Foto
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={e => {
+                      void addPhotosToList(e.target.files, statusPhotos, setStatusPhotos, 4)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+              )}
+
+              {statusPhotos.length === 0 && !statusVideo && (
+                <label className="cursor-pointer rounded-lg border border-[var(--n-262626)] bg-[var(--n-1a1a1a)] px-3 py-1.5 font-mono text-[12px] text-[#4a9eff] hover:border-[#4a9eff] transition-colors">
+                  + Upload Video (MP4/MOV)
+                  <input
+                    type="file"
+                    accept="video/mp4,video/quicktime,video/webm,video/*"
+                    className="hidden"
+                    onChange={e => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (!file) return
+                      const previewUrl = URL.createObjectURL(file)
+                      setStatusVideo({file, previewUrl, alt: ''})
+                      const probe = document.createElement('video')
+                      probe.preload = 'metadata'
+                      probe.onloadedmetadata = () => {
+                        if (probe.videoWidth && probe.videoHeight) {
+                          setStatusVideo(prev =>
+                            prev && prev.previewUrl === previewUrl
+                              ? {...prev, aspectRatio: {width: probe.videoWidth, height: probe.videoHeight}}
+                              : prev,
+                          )
+                        }
+                      }
+                      probe.src = previewUrl
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+
+            {statusVideo && (
+              <div className="space-y-2 rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] p-2.5">
+                <div className="relative">
+                  <video
+                    src={statusVideo.previewUrl}
+                    controls
+                    playsInline
+                    className="max-h-56 w-full rounded-lg border border-[var(--n-242424)] bg-black"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setStatusVideo(null)}
+                    className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black/75 text-[12px] text-white">
+                    ×
+                  </button>
+                </div>
+                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--n-777777)]">
+                  <span className="truncate max-w-[70%]">{statusVideo.file.name}</span>
+                  <span className={statusVideo.file.size > 4_000_000 ? 'text-[#f87171]' : ''}>
+                    {(statusVideo.file.size / (1024 * 1024)).toFixed(2)} MB
+                  </span>
+                </div>
+                {statusVideo.file.size > 4_000_000 && (
+                  <p className="font-mono text-[11px] text-[#f87171]">
+                    Ukuran video melebihi 4 MB — upload langsung lewat Vercel dibatasi ~4.5 MB. Kompres videonya dulu agar tidak gagal.
+                  </p>
+                )}
+                <input
+                  type="text"
+                  value={statusVideo.alt}
+                  onChange={e =>
+                    setStatusVideo(prev => (prev ? {...prev, alt: e.target.value} : null))
+                  }
+                  placeholder="Alt text / deskripsi video (opsional)"
+                  className="w-full rounded-lg border border-[var(--n-222222)] bg-[var(--n-0a0a0a)] px-2.5 py-1.5 text-[12px] text-[var(--n-cccccc)] outline-none focus:border-[#4a9eff]"
+                />
+              </div>
             )}
 
             {statusPhotos.length > 0 && (
@@ -920,7 +1017,7 @@ export default function StudioPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting || (!statusText.trim() && statusPhotos.length === 0)}
+            disabled={isSubmitting || (!statusText.trim() && statusPhotos.length === 0 && !statusVideo)}
             className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
             {isCompressing
               ? 'Mengompres foto...'
@@ -1289,7 +1386,15 @@ export default function StudioPage() {
                 Ketik / untuk menu blok
               </span>
             </div>
-            <LeafletEditor blocks={editorBlocks} onChange={setEditorBlocks} />
+            <LeafletEditor
+              blocks={editorBlocks}
+              onChange={setEditorBlocks}
+              onImportMeta={meta => {
+                if (meta.title) setWritingTitle(meta.title)
+                if (meta.description) setWritingDesc(meta.description)
+                if (meta.tags) setWritingTags(meta.tags)
+              }}
+            />
           </div>
 
           <div>
