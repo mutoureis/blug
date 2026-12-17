@@ -413,6 +413,82 @@ async function fetchThreadsPermalink(postId: string, accessToken: string): Promi
   }
 }
 
+const THREADS_TOKEN_REDIS_KEY = 'threads:auth-token'
+const THREADS_REFRESH_INTERVAL_MS = 20 * 24 * 60 * 60 * 1000 // refresh otomatis tiap 20 hari
+
+type StoredThreadsToken = {
+  token: string
+  refreshedAt: number
+  sourceHash: string
+}
+
+function hashTokenShort(token: string): string {
+  return createHmac('sha256', 'mutho-threads-token-v1').update(token).digest('hex').slice(0, 16)
+}
+
+/**
+ * Mengambil token Threads aktif dari Redis (fallback ke env Vercel).
+ * Jika umur token > 20 hari, otomatis memperpanjangnya via /refresh_access_token
+ * lalu menyimpan token terbaru ke Redis sehingga masa aktif 60 hari terus di-reset.
+ */
+async function getActiveThreadsToken(): Promise<string> {
+  const envToken = (process.env.THREADS_ACCESS_TOKEN || '').trim()
+  if (!envToken) {
+    throw new Error('THREADS_ACCESS_TOKEN belum diatur.')
+  }
+
+  const envHash = hashTokenShort(envToken)
+  let stored: StoredThreadsToken | null = null
+  let redis: ReturnType<typeof getRedis> | null = null
+
+  try {
+    redis = getRedis()
+    const raw = await redis.get(THREADS_TOKEN_REDIS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as StoredThreadsToken
+      // Jika env Vercel diganti token baru, prioritaskan token env yang baru.
+      if (parsed?.token && parsed.sourceHash === envHash) {
+        stored = parsed
+      }
+    }
+  } catch (err) {
+    console.warn('[studio] Gagal membaca token Threads dari Redis:', err)
+  }
+
+  let currentToken = stored?.token || envToken
+  const refreshedAt = stored?.refreshedAt || 0
+  const shouldRefresh = !stored || Date.now() - refreshedAt > THREADS_REFRESH_INTERVAL_MS
+
+  if (shouldRefresh) {
+    try {
+      const refreshUrl = `https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(currentToken)}`
+      const res = await fetch(refreshUrl, {signal: AbortSignal.timeout(5000)})
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && typeof data?.access_token === 'string' && data.access_token.trim()) {
+        currentToken = data.access_token.trim()
+        const payload: StoredThreadsToken = {
+          token: currentToken,
+          refreshedAt: Date.now(),
+          sourceHash: envHash,
+        }
+        await redis?.set(THREADS_TOKEN_REDIS_KEY, JSON.stringify(payload))
+      } else if (!stored && redis) {
+        // Simpan token awal agar tidak memanggil endpoint refresh terus-menerus jika token baru saja dibuat.
+        const payload: StoredThreadsToken = {
+          token: currentToken,
+          refreshedAt: Date.now(),
+          sourceHash: envHash,
+        }
+        await redis.set(THREADS_TOKEN_REDIS_KEY, JSON.stringify(payload))
+      }
+    } catch (err) {
+      console.warn('[studio] Auto-refresh token Threads dilewati:', err)
+    }
+  }
+
+  return currentToken
+}
+
 async function postToThreads(params: {
   text: string
   imageUrls?: string[]
@@ -420,10 +496,10 @@ async function postToThreads(params: {
   addCounter?: boolean
 }): Promise<{count: number; url?: string}> {
   const userId = process.env.THREADS_USER_ID
-  const accessToken = process.env.THREADS_ACCESS_TOKEN
-  if (!userId || !accessToken) {
+  if (!userId || !process.env.THREADS_ACCESS_TOKEN) {
     throw new Error('THREADS_USER_ID / THREADS_ACCESS_TOKEN belum diatur.')
   }
+  const accessToken = await getActiveThreadsToken()
 
   const imageUrls = (params.imageUrls ?? []).filter(Boolean).slice(0, 20)
   const chunks = params.text.trim()
