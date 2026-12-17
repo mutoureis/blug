@@ -176,8 +176,9 @@ html {
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    'Segoe UI', 'Helvetica Neue', sans-serif;
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
   font-size: 17px;
   line-height: 1.6;
   position: relative;
@@ -349,13 +350,16 @@ body > * {
 /* Recursive display: proportional + a touch of casual. Crisp at large sizes,
    slightly playful in the curves. */
 .font-display {
-  font-variation-settings: 'MONO' 0, 'CASL' 0.4, 'wght' 600, 'slnt' 0;
-  letter-spacing: -0.015em;
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-/* Recursive mono: full mono, linear (no casual), regular weight. */
 .font-mono {
-  font-variation-settings: 'MONO' 1, 'CASL' 0, 'wght' 450, 'slnt' 0;
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
 }
 
 :focus-visible {
@@ -366,10 +370,11 @@ body > * {
 
 /* Small uppercase mono labels used for section headers. */
 .label {
-  font-family: 'Recursive', ui-monospace, monospace;
-  font-variation-settings: 'MONO' 1, 'CASL' 0, 'wght' 500;
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 600;
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--n-71717a);
 }
@@ -491,18 +496,50 @@ body > * {
   }
 }
 
-body, .font-sans, .font-mono { font-family: system-ui, sans-serif; }
-.font-display { font-family: ui-serif, Georgia, serif; font-weight: 500; }
-.pg { font: 500 3.4rem/1.1 ui-serif, Georgia, serif; letter-spacing: -.02em; margin: 16px 0 4px; }
-.sub { color: var(--n-8b8b93); margin-bottom: 24px; }
+body, .font-sans, .font-mono {
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
+}
+code, pre, kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.font-display {
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.pg {
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  font-size: 3.4rem;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  margin: 16px 0 4px;
+}
+.sub { color: var(--n-8b8b93); margin-bottom: 24px; font-weight: 500; }
 .box { display: block; background: var(--n-111111); border: 1px solid var(--n-1e1e1e); border-radius: 14px; padding: 16px; }
 .narrow { width: 100%; max-width: 720px; margin: 0 auto; padding: 12px 20px 32px; }
 body::before { display: none; }
 
 /* Halaman tulisan: berlaku untuk semua post, lama maupun baru */
 .post { max-width: 680px; overflow-wrap: break-word; }
-.post-body .post-text, .post-body li { font-size: 17px; line-height: 1.8; color: var(--n-post); }
-.post-body h1, .post-body h2, .post-body h3 { font-family: ui-serif, Georgia, serif; font-weight: 500; line-height: 1.3; margin-top: 12px; }
+.post-body .post-text, .post-body li {
+  font-size: 17px;
+  line-height: 1.8;
+  font-weight: 500;
+  color: var(--n-post);
+}
+.post-body h1, .post-body h2, .post-body h3 {
+  font-family: 'Literata', ui-serif, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin-top: 12px;
+}
 .post-body h1 { font-size: 28px; }
 .post-body h2 { font-size: 23px; }
 .post-body h3 { font-size: 19px; }
