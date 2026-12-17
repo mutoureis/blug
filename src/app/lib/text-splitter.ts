@@ -1,11 +1,12 @@
 export type SplitMode = 'grapheme' | 'utf8' | 'x'
 
 export const THREADS_PRESET_TAGS = [
-  'animanga',
-  'movie',
-  'games',
-  'series',
-  'books',
+  'Manga Threads',
+  'Anime Threads',
+  'Book Threads',
+  'Film Threads',
+  'Gaming Threads',
+  'AI Threads',
 ] as const
 
 export const ZEENS_PRESET_TAGS = [
