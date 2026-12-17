@@ -113,7 +113,7 @@ export default function Posts() {
 
   return (
     <div
-      className="narrow"
+      className="narrow post"
       style={{minHeight: 'calc(100vh - 52px - 48px)'}}>
       <script
         type="application/ld+json"
@@ -124,11 +124,11 @@ export default function Posts() {
         ← Writing
       </Link>
 
-      <h1 className="font-display text-[38px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em] mb-2">
+      <h1 className="font-display text-[34px] sm:text-[40px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em] mb-2">
         {post.title}
       </h1>
 
-      <div className="flex items-center gap-2 font-mono text-[16px] text-[var(--n-555555)] mb-6 uppercase tracking-wider">
+      <div className="flex items-center gap-2 text-[14px] text-[var(--n-8b8b93)] mb-4">
         <span>{profile.displayName}</span>
         <span className="text-[var(--n-333333)]">·</span>
         <time dateTime={publishedDate.toISOString()}>
@@ -139,14 +139,14 @@ export default function Posts() {
       {post.tags && post.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-6">
           {post.tags.map(tag => (
-            <span key={tag} className="font-mono text-[18px] text-[#4a9eff] border border-[#1e3a5f] px-2.5 py-0.5 rounded-full">
+            <span key={tag} className="text-[12px] text-[var(--n-8b8b93)] border border-[var(--n-1e1e1e)] px-2.5 py-0.5 rounded-full">
               {tag}
             </span>
           ))}
         </div>
       )}
 
-      <div className="flex flex-col gap-5" ref={bodyRef}>
+      <div className="post-body flex flex-col gap-5" ref={bodyRef}>
         {post.content.pages.map((page, idx) => (
           <div className="flex flex-col gap-5" key={idx}>
             {page.blocks.map((block, i) => (
@@ -203,7 +203,7 @@ function Text({plaintext, facets, textSize = 'default'}: {
 }) {
   const sizeClass = textSize === 'default' ? 'text-[18px]' : textSize === 'small' ? 'text-[15px]' : 'text-[18px]'
   return (
-    <p className={`${sizeClass} font-sans text-[var(--n-888888)] leading-[1.9]`}>
+    <p className={`${sizeClass} post-text`}>
       {renderRichText(plaintext, facets)}
     </p>
   )
@@ -267,10 +267,10 @@ function HorizontalRule() {
 function Image({block, did}: {block: LeafletImageBlock; did: string}) {
   const cdnUrl = `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${block.image.ref.$link}@jpeg`
   return (
-    <figure className="my-4 -mx-2 md:-mx-8">
-      <img src={cdnUrl} alt={block.alt} className="rounded-md shadow-2xl shadow-black/40 max-w-full mx-auto" />
+    <figure className="my-2">
+      <img src={cdnUrl} alt={block.alt} className="block mx-auto max-w-full max-h-[70vh] w-auto h-auto rounded-[14px] border border-[var(--n-1e1e1e)]" />
       {block.alt && (
-        <figcaption className="text-center font-mono text-[18px] uppercase tracking-wider text-[var(--n-555555)] mt-3">
+        <figcaption className="text-center text-[13px] text-[var(--n-8b8b93)] mt-2">
           {block.alt}
         </figcaption>
       )}
