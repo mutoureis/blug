@@ -152,7 +152,8 @@ export function Layout({children}: {children: React.ReactNode}) {
 
         <div className="flex flex-col flex-1">
           {/* NAV — cuma dipakai di desktop, karena mobile udah dihandle pill bawah */}
-          <header className="mx-auto w-full max-w-[1080px] px-5 py-4 flex items-center justify-between">
+          <header className="sticky top-0 z-40 bg-[var(--n-0a0a0a)] border-b border-[var(--n-1e1e1e)]">
+            <div className="mx-auto w-full max-w-[1080px] px-5 py-3 flex items-center justify-between">
             <Link to="/" className="font-display text-[20px]">
               mutho<span className="text-[#4a9eff]">.</span>my<span className="text-[#4a9eff]">.</span>id
             </Link>
@@ -160,6 +161,7 @@ export function Layout({children}: {children: React.ReactNode}) {
               {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
             </nav>
             <ThemeButton />
+            </div>
           </header>
 
           {/* ── Mobile: pill nav ngambang di bawah layar ── */}
