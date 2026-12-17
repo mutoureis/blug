@@ -10,6 +10,7 @@ import {
   LeafletFacet,
   LeafletHeaderBlock,
   LeafletImageBlock,
+  LeafletUnorderedListBlock,
   LeafletWebsiteBlock,
 } from 'src/types'
 import {getDid} from 'src/atproto/getDid'
@@ -177,6 +178,7 @@ function Block({block, did}: {block: LeafletBlock; did: string}) {
     case 'pub.leaflet.blocks.image': return <Image block={b} did={did} />
     case 'pub.leaflet.blocks.code': return <Code block={b} />
     case 'pub.leaflet.blocks.horizontalRule': return <HorizontalRule />
+    case 'pub.leaflet.blocks.list': return <BulletList block={b} did={did} />
     case 'pub.leaflet.blocks.website': return <Website block={b} did={did} />
     case 'pub.leaflet.blocks.bskyPost': return <BskyEmbed postUri={b.postRef.uri} />
   }
@@ -193,7 +195,7 @@ function Header({block}: {block: LeafletHeaderBlock}) {
   }
   const level = block.level ?? 3
   const Tag = (['h1','h2','h3','h4','h5','h6'] as const)[level - 1]
-  return <Tag className={sizes[level] ?? sizes[3]}>{block.plaintext}</Tag>
+  return <Tag className={sizes[level] ?? sizes[3]}>{renderRichText(block.plaintext, block.facets)}</Tag>
 }
 
 function Text({plaintext, facets, textSize = 'default'}: {
@@ -243,8 +245,32 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
 function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
   return (
     <blockquote className="border-l-[1.5px] border-[#4a9eff] pl-4 my-2 italic font-sans text-[18px] text-[var(--n-777777)] leading-relaxed">
-      {block.plaintext}
+      {renderRichText(block.plaintext, block.facets)}
     </blockquote>
+  )
+}
+
+
+function BulletList({block, did}: {block: LeafletUnorderedListBlock; did: string}) {
+  return (
+    <ul className="list-disc pl-6 space-y-1.5 text-[18px] text-[var(--n-d4d4d8)]">
+      {block.children.content.map((child, idx) => {
+        if (child.$type === 'pub.leaflet.blocks.text') {
+          return <li key={idx}>{renderRichText(child.plaintext, child.facets)}</li>
+        }
+        if (child.$type === 'pub.leaflet.blocks.header') {
+          return <li key={idx} className="font-display">{renderRichText(child.plaintext, child.facets)}</li>
+        }
+        if (child.$type === 'pub.leaflet.blocks.image') {
+          return (
+            <li key={idx} className="list-none -ml-6">
+              <Image block={child} did={did} />
+            </li>
+          )
+        }
+        return null
+      })}
+    </ul>
   )
 }
 

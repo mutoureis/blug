@@ -16,7 +16,7 @@ const ZEENS_NSID = /(zeens|photosky)/i
 const MAX_PAGES = 5
 
 export type ImageItem = {thumb: string; full: string; width: number; height: number; alt: string}
-export type PhotoPost = {images: ImageItem[]; createdAt: string}
+export type PhotoPost = {images: ImageItem[]; createdAt: string; tags?: string[]; location?: string}
 export type GalleryPayload = {posts: PhotoPost[]; did: string; pds: string; collections: string[]}
 
 function wsrv(url: string, w: number, q: number) {
@@ -92,10 +92,18 @@ function findCreatedAt(value: any): string | undefined {
   return typeof value?.createdAt === 'string' ? value.createdAt : undefined
 }
 
-function toPost(pds: string, did: string, raw: RawImage[], createdAt: string): PhotoPost | null {
+function toPost(
+  pds: string,
+  did: string,
+  raw: RawImage[],
+  createdAt: string,
+  meta?: {tags?: string[]; location?: string},
+): PhotoPost | null {
   if (raw.length === 0) return null
   return {
     createdAt,
+    ...(meta?.tags && meta.tags.length > 0 ? {tags: meta.tags} : {}),
+    ...(meta?.location ? {location: meta.location} : {}),
     images: raw.map(r => {
       const blobUrl = `${pds}/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${r.cid}`
       return {
@@ -172,7 +180,13 @@ export async function fetchZeensPhotos(opts: {maxPosts?: number} = {}): Promise<
         return null // post-nya memang tidak ada (cross-post mati)
       }
     }
-    return toPost(pds, did, raw, createdAt ?? new Date(0).toISOString())
+    const tags = values.flatMap(v => (Array.isArray(v?.tags) ? v.tags.filter((t: unknown) => typeof t === 'string') : []))
+    const uniqueTags = Array.from(new Set(tags))
+    const location = values.map(v => (typeof v?.location === 'string' ? v.location.trim() : '')).find(Boolean)
+    return toPost(pds, did, raw, createdAt ?? new Date(0).toISOString(), {
+      tags: uniqueTags,
+      location: location || undefined,
+    })
   })
 
   let posts = results.filter((p): p is PhotoPost => p !== null)

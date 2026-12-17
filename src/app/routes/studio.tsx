@@ -1,6 +1,6 @@
 import {json, ActionFunctionArgs, LoaderFunctionArgs, MetaFunction} from '@remix-run/node'
 import {Form, Link, useActionData, useLoaderData, useNavigation, useSubmit} from '@remix-run/react'
-import {FormEvent, useEffect, useState} from 'react'
+import {FormEvent, useEffect, useMemo, useState} from 'react'
 import {
   getPlatformStatus,
   isStudioAuthenticated,
@@ -11,6 +11,21 @@ import {
   publishSocialStatus,
   requireStudioAuth,
 } from '../lib/studio.server.js'
+import {
+  PLATFORM_LIMITS,
+  THREADS_PRESET_TAGS,
+  ZEENS_PRESET_TAGS,
+  parseTagList,
+  sanitizeThreadsTag,
+  splitTextIntoThread,
+} from '../lib/text-splitter.js'
+import {
+  LeafletEditor,
+  createEmptyBlock,
+  serializeBlocksForSubmit,
+  type EditorBlock,
+} from '../components/leaflet-editor.js'
+import type {AspectRatio} from '../../types.js'
 
 export const meta: MetaFunction = () => [
   {title: 'Studio | mutho.'},
@@ -33,10 +48,36 @@ export const loader = async ({request}: LoaderFunctionArgs) => {
 }
 
 type ActionResult =
-  | {ok: true; kind: 'status'; message: string; link: string; extras: string[]}
-  | {ok: true; kind: 'photo'; message: string; link: string}
+  | {
+      ok: true
+      kind: 'status'
+      message: string
+      link: string
+      threadsUrl?: string
+      xUrl?: string
+      extras: string[]
+    }
+  | {ok: true; kind: 'photo'; message: string; link: string; bskyUrl?: string; extras: string[]}
   | {ok: true; kind: 'writing'; message: string; link: string}
   | {ok: false; error: string}
+
+function parseAspectList(formData: FormData, prefix: string, count: number): (AspectRatio | undefined)[] {
+  const out: (AspectRatio | undefined)[] = []
+  for (let i = 0; i < count; i++) {
+    const raw = String(formData.get(`${prefix}${i}`) || '')
+    try {
+      const parsed = JSON.parse(raw)
+      if (parsed?.width > 0 && parsed?.height > 0) {
+        out.push({width: Math.round(parsed.width), height: Math.round(parsed.height)})
+        continue
+      }
+    } catch {
+      // abaikan
+    }
+    out.push(undefined)
+  }
+  return out
+}
 
 export const action = async ({request}: ActionFunctionArgs) => {
   const formData = await request.formData()
@@ -59,39 +100,76 @@ export const action = async ({request}: ActionFunctionArgs) => {
     if (intent === 'status') {
       const text = String(formData.get('text') || '')
       const files = formData.getAll('images').filter((v): v is File => v instanceof File)
-      const alts = [
-        String(formData.get('alt0') || ''),
-        String(formData.get('alt1') || ''),
-        String(formData.get('alt2') || ''),
-        String(formData.get('alt3') || ''),
-      ]
+      const alts = [0, 1, 2, 3].map(i => String(formData.get(`alt${i}`) || ''))
+      const aspectRatios = parseAspectList(formData, 'aspect', 4)
+      const addCounter = formData.get('addCounter') === 'on'
       const crossThreads = formData.get('crossThreads') === 'on'
+      const threadsTag = String(formData.get('threadsTag') || '')
       const crossX = formData.get('crossX') === 'on'
 
-      const out = await publishSocialStatus({text, files, alts, crossThreads, crossX})
+      const out = await publishSocialStatus({
+        text,
+        files,
+        alts,
+        aspectRatios,
+        addCounter,
+        crossThreads,
+        threadsTag,
+        crossX,
+      })
       const extras = [out.threadsStatus, out.xStatus].filter((x): x is string => Boolean(x))
 
       return json<ActionResult>({
         ok: true,
         kind: 'status',
-        message: 'Postingan berhasil diterbitkan ke Bluesky.',
+        message:
+          out.bskyCount > 1
+            ? `Thread berhasil diterbitkan ke Bluesky (${out.bskyCount} bagian).`
+            : 'Postingan berhasil diterbitkan ke Bluesky.',
         link: out.bskyUrl,
+        threadsUrl: out.threadsUrl,
+        xUrl: out.xUrl,
         extras,
       })
     }
 
     if (intent === 'photo') {
       const files = formData.getAll('photos').filter((v): v is File => v instanceof File)
+      const alts = [0, 1, 2, 3].map(i => String(formData.get(`photoAlt${i}`) || ''))
+      const aspectRatios = parseAspectList(formData, 'photoAspect', 4)
       const caption = String(formData.get('caption') || '')
-      const alt = String(formData.get('alt') || '')
+      const tagsRaw = String(formData.get('tags') || '')
+      const appendTagsToBsky = formData.get('appendTagsToBsky') === 'on'
+      const location = String(formData.get('location') || '')
+      const lang = String(formData.get('lang') || 'id')
+      const contentLabel = String(formData.get('contentLabel') || 'none')
       const alsoPostToBluesky = formData.get('alsoPostToBluesky') === 'on'
+      const crossThreads = formData.get('crossThreads') === 'on'
+      const threadsTag = String(formData.get('threadsTag') || '')
+      const crossX = formData.get('crossX') === 'on'
 
-      const out = await publishGalleryPhoto({files, caption, alt, alsoPostToBluesky})
+      const out = await publishGalleryPhoto({
+        files,
+        alts,
+        aspectRatios,
+        caption,
+        tagsRaw,
+        appendTagsToBsky,
+        location,
+        lang,
+        contentLabel,
+        alsoPostToBluesky,
+        crossThreads,
+        threadsTag,
+        crossX,
+      })
       return json<ActionResult>({
         ok: true,
         kind: 'photo',
         message: `${out.count} foto berhasil diunggah ke Zeens & Gallery.`,
         link: '/gallery',
+        bskyUrl: out.bskyUrl,
+        extras: out.extras,
       })
     }
 
@@ -99,11 +177,20 @@ export const action = async ({request}: ActionFunctionArgs) => {
       const title = String(formData.get('title') || '')
       const description = String(formData.get('description') || '')
       const markdown = String(formData.get('markdown') || '')
+      const blocksJson = String(formData.get('blocksJson') || '')
       const tagsRaw = String(formData.get('tags') || '')
       const cover = formData.get('cover')
       const coverFile = cover instanceof File && cover.size > 0 ? cover : null
 
-      const out = await publishLeafletWriting({title, description, markdown, tagsRaw, coverFile})
+      const out = await publishLeafletWriting({
+        title,
+        description,
+        markdown,
+        blocksJson,
+        formData,
+        tagsRaw,
+        coverFile,
+      })
       return json<ActionResult>({
         ok: true,
         kind: 'writing',
@@ -122,7 +209,16 @@ export const action = async ({request}: ActionFunctionArgs) => {
   }
 }
 
-/* ── Kompresi Gambar Otomatis di Browser (agar selalu < 900KB & lolos limit 4.5MB Vercel) ── */
+/* ── Kompresi Gambar Otomatis di Browser (< 850KB agar lolos limit Vercel) ── */
+
+type StagedPhoto = {
+  id: string
+  file: File
+  previewUrl: string
+  alt: string
+  aspectRatio?: AspectRatio
+}
+
 async function compressImageFile(file: File, maxDim = 1600, maxBytes = 850_000): Promise<File> {
   if (!file.type.startsWith('image/') || file.size <= maxBytes) {
     return file
@@ -178,6 +274,108 @@ async function compressImageFile(file: File, maxDim = 1600, maxBytes = 850_000):
   })
 }
 
+async function readImageAspect(file: File): Promise<AspectRatio | undefined> {
+  return new Promise(resolve => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      resolve({width: img.naturalWidth || 1, height: img.naturalHeight || 1})
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(undefined)
+    }
+    img.src = url
+  })
+}
+
+/* ── Komponen Pemilih Topic Tag Threads ── */
+
+function ThreadsTagPicker({
+  selectedPreset,
+  customTag,
+  onSelectPreset,
+  onChangeCustom,
+}: {
+  selectedPreset: string
+  customTag: string
+  onSelectPreset: (tag: string) => void
+  onChangeCustom: (val: string) => void
+}) {
+  const effectiveRaw = selectedPreset === '__custom__' ? customTag : selectedPreset
+  const sanitized = sanitizeThreadsTag(effectiveRaw)
+
+  return (
+    <div className="rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] p-3 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--n-777777)]">
+          Threads Topic Tag (maks. 1 tag)
+        </span>
+        {sanitized && (
+          <span className="font-mono text-[10px] text-[#4a9eff]">
+            #{sanitized}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => onSelectPreset('')}
+          className={`rounded-full px-2.5 py-1 font-mono text-[11px] border transition-colors ${
+            selectedPreset === ''
+              ? 'border-[#4a9eff] bg-[#13253a] text-[#4a9eff]'
+              : 'border-[var(--n-242424)] bg-[var(--n-141414)] text-[var(--n-888888)] hover:text-[var(--n-e0e0e0)]'
+          }`}>
+          Tanpa tag
+        </button>
+
+        {THREADS_PRESET_TAGS.map(tag => (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => onSelectPreset(tag)}
+            className={`rounded-full px-2.5 py-1 font-mono text-[11px] border transition-colors ${
+              selectedPreset === tag
+                ? 'border-[#4a9eff] bg-[#13253a] text-[#4a9eff]'
+                : 'border-[var(--n-242424)] bg-[var(--n-141414)] text-[var(--n-888888)] hover:text-[var(--n-e0e0e0)]'
+            }`}>
+            {tag}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onSelectPreset('__custom__')}
+          className={`rounded-full px-2.5 py-1 font-mono text-[11px] border transition-colors ${
+            selectedPreset === '__custom__'
+              ? 'border-[#4a9eff] bg-[#13253a] text-[#4a9eff]'
+              : 'border-[var(--n-242424)] bg-[var(--n-141414)] text-[var(--n-888888)] hover:text-[var(--n-e0e0e0)]'
+          }`}>
+          Custom...
+        </button>
+      </div>
+
+      {selectedPreset === '__custom__' && (
+        <div>
+          <input
+            type="text"
+            value={customTag}
+            onChange={e => onChangeCustom(e.target.value)}
+            maxLength={50}
+            placeholder="Ketik tag custom (tanpa . atau &)"
+            className="w-full rounded-lg border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3 py-1.5 font-mono text-[12px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
+          />
+          <p className="mt-1 font-mono text-[10px] text-[var(--n-555555)]">
+            Maks. 50 karakter. Karakter titik (.) dan &amp; otomatis dihapus sesuai aturan Threads API.
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function StudioPage() {
   const {authed, platforms} = useLoaderData<typeof loader>()
   const actionData = useActionData<typeof action>()
@@ -187,61 +385,198 @@ export default function StudioPage() {
   const isSubmitting = isCompressing || navigation.state === 'submitting'
 
   const [tab, setTab] = useState<'status' | 'photo' | 'writing'>('status')
+
+  /* ── State Tab Status ── */
   const [statusText, setStatusText] = useState('')
-  const [statusPreviews, setStatusPreviews] = useState<string[]>([])
-  const [photoPreviews, setPhotoPreviews] = useState<string[]>([])
+  const [statusPhotos, setStatusPhotos] = useState<StagedPhoto[]>([])
+  const [addCounter, setAddCounter] = useState(true)
+  const [crossThreads, setCrossThreads] = useState(Boolean(platforms?.threads))
+  const [crossX, setCrossX] = useState(Boolean(platforms?.x))
+  const [threadsPresetTag, setThreadsPresetTag] = useState('')
+  const [threadsCustomTag, setThreadsCustomTag] = useState('')
+
+  /* ── State Tab Foto (Zeens) ── */
+  const [zeensPhotos, setZeensPhotos] = useState<StagedPhoto[]>([])
+  const [zeensCaption, setZeensCaption] = useState('')
+  const [zeensTags, setZeensTags] = useState('')
+  const [zeensLocation, setZeensLocation] = useState('')
+  const [zeensLang, setZeensLang] = useState('id')
+  const [zeensLabel, setZeensLabel] = useState('none')
+  const [zeensCrossThreads, setZeensCrossThreads] = useState(false)
+  const [zeensThreadsPreset, setZeensThreadsPreset] = useState('')
+  const [zeensThreadsCustom, setZeensThreadsCustom] = useState('')
+
+  /* ── State Tab Writing (Leaflet Visual) ── */
+  const [writingTitle, setWritingTitle] = useState('')
+  const [writingDesc, setWritingDesc] = useState('')
+  const [writingTags, setWritingTags] = useState('')
+  const [coverFile, setCoverFile] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const [editorBlocks, setEditorBlocks] = useState<EditorBlock[]>(() => [
+    createEmptyBlock('text'),
+  ])
 
   useEffect(() => {
     if (actionData?.ok) {
       if (actionData.kind === 'status') {
         setStatusText('')
-        setStatusPreviews([])
+        setStatusPhotos([])
       } else if (actionData.kind === 'photo') {
-        setPhotoPreviews([])
+        setZeensPhotos([])
+        setZeensCaption('')
+        setZeensTags('')
+        setZeensLocation('')
       } else if (actionData.kind === 'writing') {
+        setWritingTitle('')
+        setWritingDesc('')
+        setWritingTags('')
+        setCoverFile(null)
         setCoverPreview(null)
+        setEditorBlocks([createEmptyBlock('text')])
       }
     }
   }, [actionData])
 
-  const handlePreviewList = (files: FileList | null, setter: (urls: string[]) => void) => {
-    if (!files || files.length === 0) {
-      setter([])
-      return
+  // Live preview jumlah bagian thread per platform
+  const threadCounts = useMemo(() => {
+    const trimmed = statusText.trim()
+    if (!trimmed) return {bsky: 0, threads: 0, x: 0}
+    return {
+      bsky: splitTextIntoThread(trimmed, PLATFORM_LIMITS.bluesky, {
+        mode: 'grapheme',
+        addCounter,
+      }).length,
+      threads: splitTextIntoThread(trimmed, PLATFORM_LIMITS.threads, {
+        mode: 'utf8',
+        addCounter,
+      }).length,
+      x: splitTextIntoThread(trimmed, PLATFORM_LIMITS.x, {
+        mode: 'x',
+        addCounter,
+      }).length,
     }
-    const urls = Array.from(files)
-      .slice(0, 4)
-      .map(f => URL.createObjectURL(f))
-    setter(urls)
+  }, [statusText, addCounter])
+
+  const addPhotosToList = async (
+    fileList: FileList | null,
+    current: StagedPhoto[],
+    setter: (next: StagedPhoto[]) => void,
+    maxFiles = 4,
+  ) => {
+    if (!fileList || fileList.length === 0) return
+    const remaining = maxFiles - current.length
+    if (remaining <= 0) return
+    const chosen = Array.from(fileList).slice(0, remaining)
+    const staged: StagedPhoto[] = []
+    for (const file of chosen) {
+      const aspectRatio = await readImageAspect(file)
+      staged.push({
+        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        alt: '',
+        aspectRatio,
+      })
+    }
+    setter([...current, ...staged])
   }
 
-  const handleCompressedSubmit = async (
-    e: FormEvent<HTMLFormElement>,
-    fileFieldName: 'images' | 'photos' | 'cover',
-    maxFiles: number,
+  const movePhoto = (
+    list: StagedPhoto[],
+    setter: (next: StagedPhoto[]) => void,
+    index: number,
+    delta: -1 | 1,
   ) => {
-    e.preventDefault()
-    const form = e.currentTarget
-    const rawData = new FormData(form)
-    const rawFiles = rawData
-      .getAll(fileFieldName)
-      .filter((v): v is File => v instanceof File && v.size > 0)
-      .slice(0, maxFiles)
+    const target = index + delta
+    if (target < 0 || target >= list.length) return
+    const copy = [...list]
+    const [item] = copy.splice(index, 1)
+    copy.splice(target, 0, item)
+    setter(copy)
+  }
 
-    if (rawFiles.length === 0) {
-      submit(form, {method: 'post', encType: 'multipart/form-data'})
-      return
-    }
+  const toggleZeensPresetTag = (tag: string) => {
+    const current = parseTagList(zeensTags)
+    const exists = current.some(t => t.toLowerCase() === tag.toLowerCase())
+    const next = exists
+      ? current.filter(t => t.toLowerCase() !== tag.toLowerCase())
+      : [...current, tag]
+    setZeensTags(next.join(', '))
+  }
+
+  const handleStatusSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const formData = new FormData(e.currentTarget)
+    const effectiveTag =
+      threadsPresetTag === '__custom__' ? threadsCustomTag : threadsPresetTag
+    formData.set('threadsTag', sanitizeThreadsTag(effectiveTag) ?? '')
 
     setIsCompressing(true)
     try {
-      const compressed = await Promise.all(rawFiles.map(f => compressImageFile(f)))
-      rawData.delete(fileFieldName)
-      for (const file of compressed) {
-        rawData.append(fileFieldName, file)
+      formData.delete('images')
+      for (let i = 0; i < statusPhotos.length; i++) {
+        const compressed = await compressImageFile(statusPhotos[i].file)
+        formData.append('images', compressed)
+        formData.set(`alt${i}`, statusPhotos[i].alt)
+        if (statusPhotos[i].aspectRatio) {
+          formData.set(`aspect${i}`, JSON.stringify(statusPhotos[i].aspectRatio))
+        }
       }
-      submit(rawData, {method: 'post', encType: 'multipart/form-data'})
+      submit(formData, {method: 'post', encType: 'multipart/form-data'})
+    } finally {
+      setIsCompressing(false)
+    }
+  }
+
+  const handlePhotoSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (zeensPhotos.length === 0) return
+    const formData = new FormData(e.currentTarget)
+    const effectiveTag =
+      zeensThreadsPreset === '__custom__' ? zeensThreadsCustom : zeensThreadsPreset
+    formData.set('threadsTag', sanitizeThreadsTag(effectiveTag) ?? '')
+
+    setIsCompressing(true)
+    try {
+      formData.delete('photos')
+      for (let i = 0; i < zeensPhotos.length; i++) {
+        const compressed = await compressImageFile(zeensPhotos[i].file)
+        formData.append('photos', compressed)
+        formData.set(`photoAlt${i}`, zeensPhotos[i].alt)
+        if (zeensPhotos[i].aspectRatio) {
+          formData.set(`photoAspect${i}`, JSON.stringify(zeensPhotos[i].aspectRatio))
+        }
+      }
+      submit(formData, {method: 'post', encType: 'multipart/form-data'})
+    } finally {
+      setIsCompressing(false)
+    }
+  }
+
+  const handleWritingSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const formData = new FormData()
+    formData.set('intent', 'writing')
+    formData.set('title', writingTitle)
+    formData.set('description', writingDesc)
+    formData.set('tags', writingTags)
+
+    setIsCompressing(true)
+    try {
+      if (coverFile) {
+        const compressedCover = await compressImageFile(coverFile)
+        formData.set('cover', compressedCover)
+      }
+
+      const {serialized, imageEntries} = serializeBlocksForSubmit(editorBlocks)
+      formData.set('blocksJson', JSON.stringify(serialized))
+
+      for (const entry of imageEntries) {
+        const compressedInline = await compressImageFile(entry.file)
+        formData.set(entry.fieldName, compressedInline)
+      }
+
+      submit(formData, {method: 'post', encType: 'multipart/form-data'})
     } finally {
       setIsCompressing(false)
     }
@@ -335,32 +670,57 @@ export default function StudioPage() {
           {actionData.ok ? (
             <div className="space-y-1.5">
               <p className="font-medium text-[var(--n-f0f0f0)]">{actionData.message}</p>
-              {actionData.kind === 'status' && actionData.extras.length > 0 && (
+              {'extras' in actionData && actionData.extras.length > 0 && (
                 <ul className="font-mono text-[12px] text-[var(--n-888888)] space-y-0.5">
                   {actionData.extras.map((ex, idx) => (
                     <li key={idx}>• {ex}</li>
                   ))}
                 </ul>
               )}
-              {'link' in actionData && actionData.link && (
-                <div className="pt-1">
-                  {actionData.link.startsWith('http') ? (
-                    <a
-                      href={actionData.link}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono text-[12px] text-[#4a9eff] hover:underline">
-                      Lihat postingan →
-                    </a>
-                  ) : (
-                    <Link
-                      to={actionData.link}
-                      className="font-mono text-[12px] text-[#4a9eff] hover:underline">
-                      Lihat hasil di website →
-                    </Link>
-                  )}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-3 pt-1">
+                {actionData.link.startsWith('http') ? (
+                  <a
+                    href={actionData.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-[12px] text-[#4a9eff] hover:underline">
+                    Lihat di Bluesky →
+                  </a>
+                ) : (
+                  <Link
+                    to={actionData.link}
+                    className="font-mono text-[12px] text-[#4a9eff] hover:underline">
+                    Lihat hasil di website →
+                  </Link>
+                )}
+                {actionData.kind === 'status' && actionData.threadsUrl && (
+                  <a
+                    href={actionData.threadsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-[12px] text-[#4a9eff] hover:underline">
+                    Lihat di Threads →
+                  </a>
+                )}
+                {actionData.kind === 'status' && actionData.xUrl && (
+                  <a
+                    href={actionData.xUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-[12px] text-[#4a9eff] hover:underline">
+                    Lihat di X →
+                  </a>
+                )}
+                {actionData.kind === 'photo' && actionData.bskyUrl && (
+                  <a
+                    href={actionData.bskyUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-[12px] text-[#4a9eff] hover:underline">
+                    Lihat di Bluesky →
+                  </a>
+                )}
+              </div>
             </div>
           ) : (
             <p>{actionData.error}</p>
@@ -391,65 +751,115 @@ export default function StudioPage() {
         ))}
       </div>
 
-      {/* ── TAB 1: STATUS (BLUESKY + THREADS + X) ── */}
+      {/* ── TAB 1: STATUS (BLUESKY + THREADS + X + AUTO-THREAD) ── */}
       {tab === 'status' && (
         <Form
           method="post"
           encType="multipart/form-data"
-          onSubmit={e => handleCompressedSubmit(e, 'images', 4)}
+          onSubmit={handleStatusSubmit}
           className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-5 space-y-4">
           <input type="hidden" name="intent" value="status" />
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
-                Catatan Harian
+                Catatan Harian / Thread
               </label>
-              <span
-                className={`font-mono text-[11px] ${
-                  statusText.length > 300
-                    ? 'text-[#f87171]'
-                    : statusText.length > 280
-                      ? 'text-[#fbbf24]'
-                      : 'text-[var(--n-555555)]'
-                }`}>
-                {statusText.length}/300
+              <span className="font-mono text-[11px] text-[var(--n-777777)]">
+                {statusText.length} karakter
               </span>
             </div>
             <textarea
               name="text"
-              rows={4}
+              rows={5}
               value={statusText}
               onChange={e => setStatusText(e.target.value)}
-              placeholder="Apa yang sedang kamu pikirkan atau kerjakan hari ini?"
+              placeholder="Apa yang sedang kamu pikirkan? Jika melewati batas karakter, otomatis dibuatkan thread reply di Bluesky, Threads & X."
               className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] p-3.5 text-[15px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
+
+            {/* Live Preview Pembagian Thread */}
+            {statusText.trim().length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span className="rounded-full border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--n-999999)]">
+                  Bluesky: {threadCounts.bsky} bagian
+                </span>
+                <span className="rounded-full border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--n-999999)]">
+                  Threads: {threadCounts.threads} bagian
+                </span>
+                <span className="rounded-full border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--n-999999)]">
+                  X: {threadCounts.x} bagian
+                </span>
+              </div>
+            )}
           </div>
 
-          <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
-              Lampiran Gambar (Opsional, maks. 4)
-            </label>
+          <label className="flex items-center justify-between rounded-xl border border-[var(--n-202020)] bg-[var(--n-0d0d0d)] px-3.5 py-2 cursor-pointer">
+            <span className="text-[13px] text-[var(--n-aaaaaa)]">
+              Otomatis beri nomor urut saat menjadi thread (1/3, 2/3...)
+            </span>
             <input
-              type="file"
-              name="images"
-              accept="image/*"
-              multiple
-              onChange={e => handlePreviewList(e.target.files, setStatusPreviews)}
-              className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
+              type="checkbox"
+              name="addCounter"
+              checked={addCounter}
+              onChange={e => setAddCounter(e.target.checked)}
+              className="h-4 w-4 accent-[#4a9eff]"
             />
-            {statusPreviews.length > 0 && (
-              <div className="grid grid-cols-2 gap-2.5 mt-3">
-                {statusPreviews.map((src, idx) => (
-                  <div key={idx} className="space-y-1.5">
-                    <img
-                      src={src}
-                      alt=""
-                      className="h-28 w-full object-cover rounded-xl border border-[var(--n-242424)]"
-                    />
+          </label>
+
+          {/* Lampiran Gambar (maks. 4) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
+                Lampiran Gambar (Opsional)
+              </label>
+              <span className="font-mono text-[11px] text-[var(--n-555555)]">
+                {statusPhotos.length} / 4 foto
+              </span>
+            </div>
+
+            {statusPhotos.length < 4 && (
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={e => {
+                  void addPhotosToList(e.target.files, statusPhotos, setStatusPhotos, 4)
+                  e.target.value = ''
+                }}
+                className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
+              />
+            )}
+
+            {statusPhotos.length > 0 && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {statusPhotos.map((photo, idx) => (
+                  <div key={photo.id} className="space-y-1.5 rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] p-2">
+                    <div className="relative">
+                      <img
+                        src={photo.previewUrl}
+                        alt=""
+                        className="h-28 w-full object-cover rounded-lg border border-[var(--n-242424)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStatusPhotos(prev => prev.filter(item => item.id !== photo.id))
+                        }
+                        className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/70 text-[12px] text-white">
+                        ×
+                      </button>
+                    </div>
                     <input
                       type="text"
-                      name={`alt${idx}`}
+                      value={photo.alt}
+                      onChange={e =>
+                        setStatusPhotos(prev =>
+                          prev.map(item =>
+                            item.id === photo.id ? {...item, alt: e.target.value} : item,
+                          ),
+                        )
+                      }
                       placeholder={`Alt text foto ${idx + 1}`}
                       className="w-full rounded-lg border border-[var(--n-222222)] bg-[var(--n-0a0a0a)] px-2.5 py-1 text-[12px] text-[var(--n-cccccc)] outline-none focus:border-[#4a9eff]"
                     />
@@ -463,6 +873,7 @@ export default function StudioPage() {
             <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
               Cross-Post Otomatis
             </p>
+
             <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
               <span className="text-[14px] text-[var(--n-d4d4d8)]">
                 Teruskan ke Threads
@@ -473,23 +884,34 @@ export default function StudioPage() {
               <input
                 type="checkbox"
                 name="crossThreads"
-                defaultChecked={Boolean(platforms?.threads)}
+                checked={crossThreads}
+                onChange={e => setCrossThreads(e.target.checked)}
                 disabled={!platforms?.threads}
                 className="h-4 w-4 accent-[#4a9eff]"
               />
             </label>
 
+            {crossThreads && platforms?.threads && (
+              <ThreadsTagPicker
+                selectedPreset={threadsPresetTag}
+                customTag={threadsCustomTag}
+                onSelectPreset={setThreadsPresetTag}
+                onChangeCustom={setThreadsCustomTag}
+              />
+            )}
+
             <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
               <span className="text-[14px] text-[var(--n-d4d4d8)]">
                 Teruskan ke X (Twitter)
                 {!platforms?.x && (
-                  <span className="ml-2 font-mono text-[11px] text-[var(--n-555555)]">(belum diatur)</span>
+                  <span className="ml-2 font-mono text-[11px] text-[var(--n-555555)]">(belum diatur di Vercel)</span>
                 )}
               </span>
               <input
                 type="checkbox"
                 name="crossX"
-                defaultChecked={Boolean(platforms?.x)}
+                checked={crossX}
+                onChange={e => setCrossX(e.target.checked)}
                 disabled={!platforms?.x}
                 className="h-4 w-4 accent-[#4a9eff]"
               />
@@ -498,44 +920,114 @@ export default function StudioPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting || statusText.length > 300}
+            disabled={isSubmitting || (!statusText.trim() && statusPhotos.length === 0)}
             className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
-            {isCompressing ? 'Mengompres foto...' : isSubmitting ? 'Menerbitkan...' : 'Publish ke Bluesky'}
+            {isCompressing
+              ? 'Mengompres foto...'
+              : isSubmitting
+                ? 'Menerbitkan...'
+                : Math.max(threadCounts.bsky, crossThreads ? threadCounts.threads : 0, crossX ? threadCounts.x : 0) > 1
+                  ? 'Publish sebagai Thread'
+                  : 'Publish ke Bluesky'}
           </button>
         </Form>
       )}
 
-      {/* ── TAB 2: FOTO ZEENS & GALLERY ── */}
+      {/* ── TAB 2: FOTO ZEENS & GALLERY (FITUR LENGKAP) ── */}
       {tab === 'photo' && (
         <Form
           method="post"
           encType="multipart/form-data"
-          onSubmit={e => handleCompressedSubmit(e, 'photos', 4)}
+          onSubmit={handlePhotoSubmit}
           className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-5 space-y-4">
           <input type="hidden" name="intent" value="photo" />
 
-          <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
-              Pilih Foto (Maks. 4 per post)
-            </label>
-            <input
-              type="file"
-              name="photos"
-              accept="image/*"
-              multiple
-              required
-              onChange={e => handlePreviewList(e.target.files, setPhotoPreviews)}
-              className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
-            />
-            {photoPreviews.length > 0 && (
-              <div className="grid grid-cols-2 gap-2.5 mt-3">
-                {photoPreviews.map((src, idx) => (
-                  <img
-                    key={idx}
-                    src={src}
-                    alt=""
-                    className="h-32 w-full object-cover rounded-xl border border-[var(--n-242424)]"
-                  />
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
+                Pilih Foto Zeens
+              </label>
+              <span className="font-mono text-[11px] text-[#4a9eff]">
+                {zeensPhotos.length} / 4 foto per post
+              </span>
+            </div>
+
+            {zeensPhotos.length < 4 && (
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={e => {
+                  void addPhotosToList(e.target.files, zeensPhotos, setZeensPhotos, 4)
+                  e.target.value = ''
+                }}
+                className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
+              />
+            )}
+
+            {zeensPhotos.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {zeensPhotos.map((photo, idx) => (
+                  <div
+                    key={photo.id}
+                    className="rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] p-2.5 space-y-2">
+                    <div className="relative">
+                      <img
+                        src={photo.previewUrl}
+                        alt=""
+                        className="h-36 w-full object-cover rounded-lg border border-[var(--n-242424)]"
+                      />
+                      <span className="absolute top-1.5 left-1.5 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] text-white">
+                        #{idx + 1}
+                        {photo.aspectRatio
+                          ? ` • ${photo.aspectRatio.width}×${photo.aspectRatio.height}`
+                          : ''}
+                      </span>
+                      <div className="absolute top-1.5 right-1.5 flex gap-1">
+                        {idx > 0 && (
+                          <button
+                            type="button"
+                            title="Geser kiri"
+                            onClick={() => movePhoto(zeensPhotos, setZeensPhotos, idx, -1)}
+                            className="h-6 w-6 rounded-full bg-black/70 text-[11px] text-white">
+                            ←
+                          </button>
+                        )}
+                        {idx < zeensPhotos.length - 1 && (
+                          <button
+                            type="button"
+                            title="Geser kanan"
+                            onClick={() => movePhoto(zeensPhotos, setZeensPhotos, idx, 1)}
+                            className="h-6 w-6 rounded-full bg-black/70 text-[11px] text-white">
+                            →
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          title="Hapus foto"
+                          onClick={() =>
+                            setZeensPhotos(prev => prev.filter(item => item.id !== photo.id))
+                          }
+                          className="h-6 w-6 rounded-full bg-black/70 text-[12px] text-[#f87171]">
+                          ×
+                        </button>
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={photo.alt}
+                      onChange={e =>
+                        setZeensPhotos(prev =>
+                          prev.map(item =>
+                            item.id === photo.id ? {...item, alt: e.target.value} : item,
+                          ),
+                        )
+                      }
+                      placeholder={`Alt text foto ${idx + 1} (muncul di lightbox)`}
+                      className="w-full rounded-lg border border-[var(--n-222222)] bg-[var(--n-0a0a0a)] px-2.5 py-1.5 text-[12px] text-[var(--n-cccccc)] outline-none focus:border-[#4a9eff]"
+                    />
+                  </div>
                 ))}
               </div>
             )}
@@ -548,54 +1040,182 @@ export default function StudioPage() {
             <textarea
               name="caption"
               rows={2}
+              value={zeensCaption}
+              onChange={e => setZeensCaption(e.target.value)}
               placeholder="Catatan di balik foto ini..."
               className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] p-3 text-[14px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
-          <div>
-            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
-              Alt Text (Deskripsi Foto)
+          {/* Tags Zeens */}
+          <div className="space-y-2">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
+              Tags / Kategori Foto
             </label>
+            <div className="flex flex-wrap gap-1.5">
+              {ZEENS_PRESET_TAGS.map(tag => {
+                const active = parseTagList(zeensTags).some(
+                  t => t.toLowerCase() === tag.toLowerCase(),
+                )
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleZeensPresetTag(tag)}
+                    className={`rounded-full px-2.5 py-1 font-mono text-[11px] border transition-colors ${
+                      active
+                        ? 'border-[#4a9eff] bg-[#13253a] text-[#4a9eff]'
+                        : 'border-[var(--n-242424)] bg-[var(--n-141414)] text-[var(--n-888888)] hover:text-[var(--n-e0e0e0)]'
+                    }`}>
+                    #{tag}
+                  </button>
+                )
+              })}
+            </div>
             <input
               type="text"
-              name="alt"
-              placeholder="Mis. Kopi sore di Depok..."
-              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2.5 text-[14px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
+              name="tags"
+              value={zeensTags}
+              onChange={e => setZeensTags(e.target.value)}
+              placeholder="coffee, street, depok (pisahkan dengan koma)"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2 font-mono text-[13px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
+            <label className="flex items-center gap-2 text-[12px] text-[var(--n-888888)] cursor-pointer">
+              <input
+                type="checkbox"
+                name="appendTagsToBsky"
+                defaultChecked
+                className="h-3.5 w-3.5 accent-[#4a9eff]"
+              />
+              Sertakan #tag otomatis ke caption Bluesky &amp; X
+            </label>
           </div>
 
-          <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
-            <span className="text-[14px] text-[var(--n-d4d4d8)]">
-              Ikut tampilkan di feed Bluesky
-            </span>
-            <input
-              type="checkbox"
-              name="alsoPostToBluesky"
-              defaultChecked
-              className="h-4 w-4 accent-[#4a9eff]"
-            />
-          </label>
+          {/* Metadata Zeens: Lokasi, Bahasa, Label Konten */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-[var(--n-666666)] mb-1">
+                Lokasi (Opsional)
+              </label>
+              <input
+                type="text"
+                name="location"
+                value={zeensLocation}
+                onChange={e => setZeensLocation(e.target.value)}
+                placeholder="Mis. Depok"
+                className="w-full rounded-lg border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-2.5 py-1.5 text-[13px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-[var(--n-666666)] mb-1">
+                Bahasa
+              </label>
+              <select
+                name="lang"
+                value={zeensLang}
+                onChange={e => setZeensLang(e.target.value)}
+                className="w-full rounded-lg border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-2.5 py-1.5 text-[13px] text-[var(--n-f0f0f0)] outline-none focus:border-[#4a9eff]">
+                <option value="id">Indonesia (id)</option>
+                <option value="en">English (en)</option>
+                <option value="both">id + en</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-[var(--n-666666)] mb-1">
+                Label Konten
+              </label>
+              <select
+                name="contentLabel"
+                value={zeensLabel}
+                onChange={e => setZeensLabel(e.target.value)}
+                className="w-full rounded-lg border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-2.5 py-1.5 text-[13px] text-[var(--n-f0f0f0)] outline-none focus:border-[#4a9eff]">
+                <option value="none">Tidak ada</option>
+                <option value="spoiler">Spoiler</option>
+                <option value="sensitive">Sensitif / Graphic</option>
+                <option value="nudity">Nudity</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="border-t border-[var(--n-1d1d1d)] pt-3.5 space-y-2.5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
+              Syndikasi / Cross-Post Foto
+            </p>
+            <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
+              <span className="text-[14px] text-[var(--n-d4d4d8)]">
+                Ikut tampilkan di feed Bluesky
+              </span>
+              <input
+                type="checkbox"
+                name="alsoPostToBluesky"
+                defaultChecked
+                className="h-4 w-4 accent-[#4a9eff]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
+              <span className="text-[14px] text-[var(--n-d4d4d8)]">
+                Teruskan ke Threads (otomatis carousel jika &gt; 1 foto)
+                {!platforms?.threads && (
+                  <span className="ml-2 font-mono text-[11px] text-[var(--n-555555)]">(belum diatur)</span>
+                )}
+              </span>
+              <input
+                type="checkbox"
+                name="crossThreads"
+                checked={zeensCrossThreads}
+                onChange={e => setZeensCrossThreads(e.target.checked)}
+                disabled={!platforms?.threads}
+                className="h-4 w-4 accent-[#4a9eff]"
+              />
+            </label>
+
+            {zeensCrossThreads && platforms?.threads && (
+              <ThreadsTagPicker
+                selectedPreset={zeensThreadsPreset}
+                customTag={zeensThreadsCustom}
+                onSelectPreset={setZeensThreadsPreset}
+                onChangeCustom={setZeensThreadsCustom}
+              />
+            )}
+
+            <label className="flex items-center justify-between rounded-xl border border-[var(--n-222222)] bg-[var(--n-0d0d0d)] px-3.5 py-2.5 cursor-pointer">
+              <span className="text-[14px] text-[var(--n-d4d4d8)]">
+                Teruskan ke X (Twitter)
+                {!platforms?.x && (
+                  <span className="ml-2 font-mono text-[11px] text-[var(--n-555555)]">(belum diatur)</span>
+                )}
+              </span>
+              <input
+                type="checkbox"
+                name="crossX"
+                disabled={!platforms?.x}
+                className="h-4 w-4 accent-[#4a9eff]"
+              />
+            </label>
+          </div>
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || zeensPhotos.length === 0}
             className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
             {isCompressing
               ? 'Mengompres foto...'
               : isSubmitting
                 ? 'Mengunggah ke PDS...'
-                : 'Upload ke Zeens & Gallery'}
+                : `Upload ${zeensPhotos.length > 0 ? `${zeensPhotos.length} Foto ` : ''}ke Zeens & Gallery`}
           </button>
         </Form>
       )}
 
-      {/* ── TAB 3: WRITING KE LEAFLET ── */}
+      {/* ── TAB 3: WRITING KE LEAFLET (VISUAL BLOCK EDITOR) ── */}
       {tab === 'writing' && (
         <Form
           method="post"
           encType="multipart/form-data"
-          onSubmit={e => handleCompressedSubmit(e, 'cover', 1)}
+          onSubmit={handleWritingSubmit}
           className="rounded-2xl border border-[var(--n-1f1f1f)] bg-[var(--n-121212)] p-5 space-y-4">
           <input type="hidden" name="intent" value="writing" />
 
@@ -605,20 +1225,22 @@ export default function StudioPage() {
             </label>
             <input
               type="text"
-              name="title"
               required
+              value={writingTitle}
+              onChange={e => setWritingTitle(e.target.value)}
               placeholder="Judul artikel..."
-              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2.5 font-display text-[18px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
+              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2.5 font-display text-[22px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
           </div>
 
           <div>
             <label className="block font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)] mb-1.5">
-              Ringkasan Singkat (SEO & Pratinjau)
+              Ringkasan Singkat (SEO &amp; Pratinjau)
             </label>
             <input
               type="text"
-              name="description"
+              value={writingDesc}
+              onChange={e => setWritingDesc(e.target.value)}
               placeholder="Satu atau dua kalimat pengantar..."
               className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2 text-[14px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
@@ -630,39 +1252,44 @@ export default function StudioPage() {
             </label>
             <input
               type="file"
-              name="cover"
               accept="image/*"
               onChange={e => {
-                const file = e.target.files?.[0]
+                const file = e.target.files?.[0] ?? null
+                setCoverFile(file)
                 setCoverPreview(file ? URL.createObjectURL(file) : null)
               }}
               className="block w-full text-[13px] text-[var(--n-888888)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--n-1e1e1e)] file:px-3 file:py-1.5 file:font-mono file:text-[12px] file:text-[var(--n-e0e0e0)]"
             />
             {coverPreview && (
-              <img
-                src={coverPreview}
-                alt=""
-                className="mt-2.5 h-36 w-full object-cover rounded-xl border border-[var(--n-242424)]"
-              />
+              <div className="relative mt-2.5">
+                <img
+                  src={coverPreview}
+                  alt=""
+                  className="h-36 w-full object-cover rounded-xl border border-[var(--n-242424)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoverFile(null)
+                    setCoverPreview(null)
+                  }}
+                  className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black/70 text-[12px] text-white">
+                  ×
+                </button>
+              </div>
             )}
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--n-666666)]">
-                Isi Tulisan (Markdown)
+                Isi Tulisan (Visual Editor Leaflet)
               </label>
               <span className="font-mono text-[10px] text-[var(--n-555555)]">
-                # Heading • **bold** • *italic* • &gt; Quote
+                Ketik / untuk menu blok
               </span>
             </div>
-            <textarea
-              name="markdown"
-              rows={11}
-              required
-              placeholder={`## Subjudul\n\nTulis ceritamu di sini. Mendukung **tebal**, *miring*, [tautan](https://mutho.my.id), kutipan (>), dan daftar (- item).`}
-              className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] p-3.5 font-sans text-[15px] leading-relaxed text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
-            />
+            <LeafletEditor blocks={editorBlocks} onChange={setEditorBlocks} />
           </div>
 
           <div>
@@ -671,7 +1298,8 @@ export default function StudioPage() {
             </label>
             <input
               type="text"
-              name="tags"
+              value={writingTags}
+              onChange={e => setWritingTags(e.target.value)}
               placeholder="coffee, philosophy, life"
               className="w-full rounded-xl border border-[var(--n-242424)] bg-[var(--n-0a0a0a)] px-3.5 py-2 font-mono text-[13px] text-[var(--n-f0f0f0)] placeholder-[var(--n-444444)] outline-none focus:border-[#4a9eff]"
             />
@@ -679,12 +1307,12 @@ export default function StudioPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !writingTitle.trim()}
             className="w-full rounded-xl bg-[#4a9eff] px-4 py-3 font-mono text-[13px] font-medium text-[var(--n-0a0a0a)] hover:opacity-90 disabled:opacity-50 transition-opacity">
             {isCompressing
-              ? 'Mengompres sampul...'
+              ? 'Mengompres gambar...'
               : isSubmitting
-                ? 'Mengonversi & Menerbitkan...'
+                ? 'Menerbitkan ke Leaflet...'
                 : 'Publish ke Leaflet & Writing'}
           </button>
         </Form>

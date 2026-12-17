@@ -2,7 +2,14 @@ import {createCookieSessionStorage, redirect} from '@remix-run/node'
 import {createHmac, randomBytes, timingSafeEqual} from 'node:crypto'
 import {AtpAgent, RichText} from '@atproto/api'
 import {getRedis} from '../../redis/redis.js'
+import {
+  PLATFORM_LIMITS,
+  parseTagList,
+  sanitizeThreadsTag,
+  splitTextIntoThread,
+} from './text-splitter.js'
 import type {
+  AspectRatio,
   Blob as AtpBlob,
   LeafletBlock,
   LeafletFacet,
@@ -128,19 +135,143 @@ async function purgeRedisKeys(keys: string[]) {
   }
 }
 
-/* ── 4. Fitur 1: Postingan Bluesky + Cross-Post Threads & X ── */
+function parseAspectRatioJson(raw: string | undefined): AspectRatio | undefined {
+  if (!raw) return undefined
+  try {
+    const parsed = JSON.parse(raw)
+    const width = Number(parsed?.width)
+    const height = Number(parsed?.height)
+    if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+      return {width: Math.round(width), height: Math.round(height)}
+    }
+  } catch {
+    // abaikan JSON tidak valid
+  }
+  return undefined
+}
+
+function buildSelfLabels(contentLabel?: string) {
+  const val = (contentLabel || '').trim().toLowerCase()
+  if (!val || val === 'none') return undefined
+  const allowed = new Set(['sexual', 'nudity', 'graphic-media', 'porn', 'spoiler'])
+  const mapped = val === 'sensitive' ? 'graphic-media' : val
+  if (!allowed.has(mapped)) return undefined
+  return {
+    $type: 'com.atproto.label.defs#selfLabels',
+    values: [{val: mapped}],
+  }
+}
+
+function extractBlobCid(blob: AtpBlob): string {
+  return (blob as any)?.ref?.$link || (blob as any)?.ref?.toString?.() || ''
+}
+
+/* ── 4. Fitur 1: Postingan Bluesky + Auto-Thread + Cross-Post Threads & X ── */
 
 export type PublishStatusResult = {
   bskyUrl: string
+  bskyCount: number
   threadsStatus?: string
+  threadsUrl?: string
   xStatus?: string
+  xUrl?: string
+}
+
+async function createBskyThread(params: {
+  agent: AtpAgent
+  did: string
+  identifier: string
+  text: string
+  images: {image: AtpBlob; alt: string; aspectRatio?: AspectRatio}[]
+  addCounter: boolean
+  firstRkey?: string
+  langs?: string[]
+  labels?: ReturnType<typeof buildSelfLabels>
+  tags?: string[]
+}) {
+  const chunks = params.text
+    ? splitTextIntoThread(params.text, PLATFORM_LIMITS.bluesky, {
+        mode: 'grapheme',
+        addCounter: params.addCounter,
+      })
+    : ['']
+
+  let rootRef: {uri: string; cid: string} | undefined
+  let parentRef: {uri: string; cid: string} | undefined
+  let firstUrl = ''
+
+  for (let i = 0; i < chunks.length; i++) {
+    const rt = new RichText({text: chunks[i]})
+    await rt.detectFacets(params.agent)
+
+    const record: Record<string, unknown> = {
+      $type: 'app.bsky.feed.post',
+      text: rt.text,
+      createdAt: new Date(Date.now() + i * 1000).toISOString(),
+    }
+    if (rt.facets && rt.facets.length > 0) record.facets = rt.facets
+    if (params.langs && params.langs.length > 0) record.langs = params.langs
+    if (i === 0 && params.labels) record.labels = params.labels
+    if (i === 0 && params.tags && params.tags.length > 0) record.tags = params.tags
+
+    if (i === 0 && params.images.length > 0) {
+      record.embed = {
+        $type: 'app.bsky.embed.images',
+        images: params.images.map(item => ({
+          image: item.image,
+          alt: item.alt,
+          ...(item.aspectRatio ? {aspectRatio: item.aspectRatio} : {}),
+        })),
+      }
+    }
+
+    if (rootRef && parentRef) {
+      record.reply = {
+        root: rootRef,
+        parent: parentRef,
+      }
+    }
+
+    let uri: string
+    let cid: string
+    if (i === 0 && params.firstRkey) {
+      const res = await params.agent.com.atproto.repo.putRecord({
+        repo: params.did,
+        collection: 'app.bsky.feed.post',
+        rkey: params.firstRkey,
+        record,
+      })
+      uri = res.data.uri
+      cid = res.data.cid
+    } else {
+      const res = await params.agent.com.atproto.repo.createRecord({
+        repo: params.did,
+        collection: 'app.bsky.feed.post',
+        record,
+      })
+      uri = res.data.uri
+      cid = res.data.cid
+    }
+
+    if (i === 0) {
+      rootRef = {uri, cid}
+      const rkey = uri.split('/').pop()!
+      firstUrl = `https://bsky.app/profile/${params.identifier}/post/${rkey}`
+    }
+    parentRef = {uri, cid}
+  }
+
+  return {url: firstUrl, count: chunks.length}
 }
 
 export async function publishSocialStatus(params: {
   text: string
   files: File[]
   alts: string[]
+  aspectRatios: (AspectRatio | undefined)[]
+  addCounter: boolean
   crossThreads: boolean
+  threadsTag?: string
   crossX: boolean
 }): Promise<PublishStatusResult> {
   const text = params.text.trim()
@@ -152,55 +283,51 @@ export async function publishSocialStatus(params: {
 
   const {agent, did, identifier} = await getAuthedAgent()
 
-  const uploadedImages: {image: AtpBlob; alt: string; cid: string}[] = []
+  const uploadedImages: {image: AtpBlob; alt: string; cid: string; aspectRatio?: AspectRatio}[] = []
   for (let i = 0; i < validFiles.length; i++) {
     const blob = await uploadImageBlob(agent, validFiles[i])
-    const cid = (blob as any)?.ref?.$link || (blob as any)?.ref?.toString?.() || ''
     uploadedImages.push({
       image: blob,
       alt: (params.alts[i] || '').trim(),
-      cid,
+      cid: extractBlobCid(blob),
+      aspectRatio: params.aspectRatios[i],
     })
   }
 
-  const rt = new RichText({text})
-  await rt.detectFacets(agent)
-
-  const record: Record<string, unknown> = {
-    $type: 'app.bsky.feed.post',
-    text: rt.text,
-    facets: rt.facets,
-    createdAt: new Date().toISOString(),
-  }
-
-  if (uploadedImages.length > 0) {
-    record.embed = {
-      $type: 'app.bsky.embed.images',
-      images: uploadedImages.map(item => ({
-        image: item.image,
-        alt: item.alt,
-      })),
-    }
-  }
-
-  const bskyRes = await agent.com.atproto.repo.createRecord({
-    repo: did,
-    collection: 'app.bsky.feed.post',
-    record,
+  const bskyOut = await createBskyThread({
+    agent,
+    did,
+    identifier,
+    text,
+    images: uploadedImages,
+    addCounter: params.addCounter,
   })
-  const rkey = bskyRes.data.uri.split('/').pop()!
-  const bskyUrl = `https://bsky.app/profile/${identifier}/post/${rkey}`
 
-  const result: PublishStatusResult = {bskyUrl}
+  const result: PublishStatusResult = {
+    bskyUrl: bskyOut.url,
+    bskyCount: bskyOut.count,
+  }
+
+  const imageUrls = uploadedImages
+    .map(img =>
+      img.cid ? `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${img.cid}@jpeg` : '',
+    )
+    .filter(Boolean)
 
   if (params.crossThreads) {
     try {
-      const firstCid = uploadedImages[0]?.cid
-      const imageUrl = firstCid
-        ? `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${firstCid}@jpeg`
-        : undefined
-      await postToThreads(text, imageUrl)
-      result.threadsStatus = 'Terkirim ke Threads'
+      const cleanTag = sanitizeThreadsTag(params.threadsTag)
+      const thOut = await postToThreads({
+        text,
+        imageUrls,
+        topicTag: cleanTag,
+        addCounter: params.addCounter,
+      })
+      const parts: string[] = [`${thOut.count} bagian`]
+      if (imageUrls.length > 1) parts.push(`carousel ${imageUrls.length} foto`)
+      if (cleanTag) parts.push(`tag: ${cleanTag}`)
+      result.threadsStatus = `Terkirim ke Threads (${parts.join(', ')})`
+      if (thOut.url) result.threadsUrl = thOut.url
     } catch (err: any) {
       console.error('[studio] Threads cross-post error:', err)
       result.threadsStatus = `Gagal ke Threads: ${err?.message || 'Error API'}`
@@ -209,9 +336,15 @@ export async function publishSocialStatus(params: {
 
   if (params.crossX) {
     try {
-      const xText = text || bskyUrl
-      await postToX(xText)
-      result.xStatus = 'Terkirim ke X'
+      const xOut = await postToX({
+        text: text || bskyOut.url,
+        files: validFiles,
+        alts: params.alts,
+        addCounter: params.addCounter,
+      })
+      const note = xOut.mediaWarning ? ` (${xOut.mediaWarning})` : ''
+      result.xStatus = `Terkirim ke X (${xOut.count} bagian)${note}`
+      if (xOut.url) result.xUrl = xOut.url
     } catch (err: any) {
       console.error('[studio] X cross-post error:', err)
       result.xStatus = `Gagal ke X: ${err?.message || 'Error API'}`
@@ -222,7 +355,7 @@ export async function publishSocialStatus(params: {
 }
 
 async function waitForThreadsContainer(creationId: string, accessToken: string) {
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 1500))
     const statusUrl = `https://graph.threads.net/v1.0/${creationId}?fields=status,error_message&access_token=${encodeURIComponent(accessToken)}`
     const res = await fetch(statusUrl)
@@ -235,38 +368,14 @@ async function waitForThreadsContainer(creationId: string, accessToken: string) 
   }
 }
 
-async function postToThreads(text: string, imageUrl?: string) {
-  const userId = process.env.THREADS_USER_ID
-  const accessToken = process.env.THREADS_ACCESS_TOKEN
-  if (!userId || !accessToken) {
-    throw new Error('THREADS_USER_ID / THREADS_ACCESS_TOKEN belum diatur.')
-  }
-
-  const createParams = new URLSearchParams({access_token: accessToken})
-
-  if (imageUrl) {
-    createParams.set('media_type', 'IMAGE')
-    createParams.set('image_url', imageUrl)
-    if (text) createParams.set('text', text.slice(0, 500))
-  } else {
-    createParams.set('media_type', 'TEXT')
-    createParams.set('text', text.slice(0, 500))
-  }
-
-  const createRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads`, {
-    method: 'POST',
-    body: createParams,
-  })
-  const createJson = await createRes.json()
-  if (!createRes.ok || !createJson.id) {
-    throw new Error(createJson?.error?.message || `HTTP ${createRes.status}`)
-  }
-
-  await waitForThreadsContainer(createJson.id, accessToken)
-
-  for (let attempt = 0; attempt < 2; attempt++) {
+async function publishThreadsContainer(
+  userId: string,
+  creationId: string,
+  accessToken: string,
+): Promise<string> {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const publishParams = new URLSearchParams({
-      creation_id: createJson.id,
+      creation_id: creationId,
       access_token: accessToken,
     })
     const publishRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads_publish`, {
@@ -275,159 +384,580 @@ async function postToThreads(text: string, imageUrl?: string) {
     })
     const publishJson = await publishRes.json()
     if (publishRes.ok && publishJson.id) {
-      return
+      return String(publishJson.id)
     }
     const errMsg = publishJson?.error?.message || `HTTP ${publishRes.status}`
-    if (attempt === 0 && errMsg.toLowerCase().includes('does not exist')) {
+    if (
+      attempt < 2 &&
+      (errMsg.toLowerCase().includes('does not exist') ||
+        errMsg.toLowerCase().includes('not ready'))
+    ) {
       await new Promise(resolve => setTimeout(resolve, 2000))
       continue
     }
     throw new Error(errMsg)
   }
+  throw new Error('Gagal menerbitkan container Threads.')
 }
 
-async function postToX(rawText: string) {
+async function fetchThreadsPermalink(postId: string, accessToken: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(
+      `https://graph.threads.net/v1.0/${postId}?fields=permalink&access_token=${encodeURIComponent(accessToken)}`,
+    )
+    if (!res.ok) return undefined
+    const data = await res.json()
+    return typeof data?.permalink === 'string' ? data.permalink : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function postToThreads(params: {
+  text: string
+  imageUrls?: string[]
+  topicTag?: string
+  addCounter?: boolean
+}): Promise<{count: number; url?: string}> {
+  const userId = process.env.THREADS_USER_ID
+  const accessToken = process.env.THREADS_ACCESS_TOKEN
+  if (!userId || !accessToken) {
+    throw new Error('THREADS_USER_ID / THREADS_ACCESS_TOKEN belum diatur.')
+  }
+
+  const imageUrls = (params.imageUrls ?? []).filter(Boolean).slice(0, 20)
+  const chunks = params.text.trim()
+    ? splitTextIntoThread(params.text, PLATFORM_LIMITS.threads, {
+        mode: 'utf8',
+        addCounter: params.addCounter,
+      })
+    : imageUrls.length > 0
+      ? ['']
+      : []
+
+  if (chunks.length === 0) {
+    throw new Error('Konten Threads kosong.')
+  }
+
+  const topicTag = sanitizeThreadsTag(params.topicTag)
+  let prevPostId: string | undefined
+  let firstPostId = ''
+
+  for (let i = 0; i < chunks.length; i++) {
+    const chunkText = chunks[i]
+    let parentContainerId: string
+
+    if (i === 0 && imageUrls.length > 1) {
+      // Carousel 2-4 gambar (atau sampai 20)
+      const childIds: string[] = []
+      for (const imgUrl of imageUrls) {
+        const childParams = new URLSearchParams({
+          media_type: 'IMAGE',
+          image_url: imgUrl,
+          is_carousel_item: 'true',
+          access_token: accessToken,
+        })
+        const childRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads`, {
+          method: 'POST',
+          body: childParams,
+        })
+        const childJson = await childRes.json()
+        if (!childRes.ok || !childJson.id) {
+          throw new Error(childJson?.error?.message || `Gagal membuat item carousel Threads (HTTP ${childRes.status})`)
+        }
+        await waitForThreadsContainer(childJson.id, accessToken)
+        childIds.push(String(childJson.id))
+      }
+
+      const carouselParams = new URLSearchParams({
+        media_type: 'CAROUSEL',
+        children: childIds.join(','),
+        access_token: accessToken,
+      })
+      if (chunkText) carouselParams.set('text', chunkText)
+      if (topicTag) carouselParams.set('topic_tag', topicTag)
+
+      const cRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads`, {
+        method: 'POST',
+        body: carouselParams,
+      })
+      const cJson = await cRes.json()
+      if (!cRes.ok || !cJson.id) {
+        throw new Error(cJson?.error?.message || `Gagal membuat container carousel Threads (HTTP ${cRes.status})`)
+      }
+      parentContainerId = String(cJson.id)
+      await waitForThreadsContainer(parentContainerId, accessToken)
+    } else if (i === 0 && imageUrls.length === 1) {
+      const createParams = new URLSearchParams({
+        media_type: 'IMAGE',
+        image_url: imageUrls[0],
+        access_token: accessToken,
+      })
+      if (chunkText) createParams.set('text', chunkText)
+      if (topicTag) createParams.set('topic_tag', topicTag)
+
+      const createRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads`, {
+        method: 'POST',
+        body: createParams,
+      })
+      const createJson = await createRes.json()
+      if (!createRes.ok || !createJson.id) {
+        throw new Error(createJson?.error?.message || `HTTP ${createRes.status}`)
+      }
+      parentContainerId = String(createJson.id)
+      await waitForThreadsContainer(parentContainerId, accessToken)
+    } else {
+      const createParams = new URLSearchParams({
+        media_type: 'TEXT',
+        text: chunkText,
+        access_token: accessToken,
+      })
+      if (i === 0 && topicTag) createParams.set('topic_tag', topicTag)
+      if (prevPostId) createParams.set('reply_to_id', prevPostId)
+
+      const createRes = await fetch(`https://graph.threads.net/v1.0/${userId}/threads`, {
+        method: 'POST',
+        body: createParams,
+      })
+      const createJson = await createRes.json()
+      if (!createRes.ok || !createJson.id) {
+        throw new Error(createJson?.error?.message || `HTTP ${createRes.status}`)
+      }
+      parentContainerId = String(createJson.id)
+      await waitForThreadsContainer(parentContainerId, accessToken)
+    }
+
+    const publishedId = await publishThreadsContainer(userId, parentContainerId, accessToken)
+    if (i === 0) firstPostId = publishedId
+    prevPostId = publishedId
+
+    if (i < chunks.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, 1000))
+    }
+  }
+
+  const permalink = firstPostId ? await fetchThreadsPermalink(firstPostId, accessToken) : undefined
+  return {count: chunks.length, url: permalink}
+}
+
+/* ── Helper OAuth 1.0a untuk X (Twitter) API v2 ── */
+
+type XCreds = {
+  apiKey: string
+  apiSecret: string
+  accessToken: string
+  accessSecret: string
+}
+
+function getXCreds(): XCreds {
   const apiKey = process.env.X_API_KEY
   const apiSecret = process.env.X_API_SECRET
   const accessToken = process.env.X_ACCESS_TOKEN
   const accessSecret = process.env.X_ACCESS_SECRET
-
   if (!apiKey || !apiSecret || !accessToken || !accessSecret) {
     throw new Error('Kredensial X API belum lengkap di Vercel.')
   }
+  return {apiKey, apiSecret, accessToken, accessSecret}
+}
 
-  const text = rawText.length > 280 ? `${rawText.slice(0, 277)}...` : rawText
-  const url = 'https://api.twitter.com/2/tweets'
-  const method = 'POST'
+function rfc3986Encode(str: string): string {
+  return encodeURIComponent(str).replace(
+    /[!'()*]/g,
+    c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+}
 
+function buildOAuth1Header(
+  method: string,
+  baseUrl: string,
+  creds: XCreds,
+  queryParams: Record<string, string> = {},
+): string {
   const oauthParams: Record<string, string> = {
-    oauth_consumer_key: apiKey,
+    oauth_consumer_key: creds.apiKey,
     oauth_nonce: randomBytes(16).toString('hex'),
     oauth_signature_method: 'HMAC-SHA1',
     oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
-    oauth_token: accessToken,
+    oauth_token: creds.accessToken,
     oauth_version: '1.0',
   }
 
-  const encode = (str: string) =>
-    encodeURIComponent(str).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-
-  const paramString = Object.keys(oauthParams)
+  const allParams: Record<string, string> = {...oauthParams, ...queryParams}
+  const paramString = Object.keys(allParams)
     .sort()
-    .map(k => `${encode(k)}=${encode(oauthParams[k])}`)
+    .map(k => `${rfc3986Encode(k)}=${rfc3986Encode(allParams[k])}`)
     .join('&')
 
-  const signatureBase = `${method}&${encode(url)}&${encode(paramString)}`
-  const signingKey = `${encode(apiSecret)}&${encode(accessSecret)}`
+  const signatureBase = `${method.toUpperCase()}&${rfc3986Encode(baseUrl)}&${rfc3986Encode(paramString)}`
+  const signingKey = `${rfc3986Encode(creds.apiSecret)}&${rfc3986Encode(creds.accessSecret)}`
   const signature = createHmac('sha1', signingKey).update(signatureBase).digest('base64')
 
-  const authHeader =
+  return (
     'OAuth ' +
     Object.entries({...oauthParams, oauth_signature: signature})
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${encode(k)}="${encode(v)}"`)
+      .map(([k, v]) => `${rfc3986Encode(k)}="${rfc3986Encode(v)}"`)
       .join(', ')
+  )
+}
 
-  const res = await fetch(url, {
-    method,
+async function uploadMediaToX(file: File, creds: XCreds): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const mediaType = file.type || 'image/jpeg'
+
+  // Step 1: Initialize
+  const initUrl = 'https://api.x.com/2/media/upload/initialize'
+  const initRes = await fetch(initUrl, {
+    method: 'POST',
     headers: {
-      Authorization: authHeader,
+      Authorization: buildOAuth1Header('POST', initUrl, creds),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({text}),
+    body: JSON.stringify({
+      media_type: mediaType,
+      total_bytes: bytes.byteLength,
+      media_category: 'tweet_image',
+    }),
   })
+  const initJson = await initRes.json().catch(() => ({}))
+  if (!initRes.ok || !initJson?.data?.id) {
+    throw new Error(`X media init HTTP ${initRes.status}: ${JSON.stringify(initJson).slice(0, 120)}`)
+  }
+  const mediaId = String(initJson.data.id)
 
-  if (!res.ok) {
-    const errBody = await res.text()
-    throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 140)}`)
+  // Step 2: Append (chunk 4MB max, gambar kita < 1MB jadi cukup 1 chunk)
+  const appendUrl = `https://api.x.com/2/media/upload/${mediaId}/append`
+  const form = new FormData()
+  form.append('segment_index', '0')
+  form.append('media', new Blob([bytes], {type: mediaType}), file.name || 'image.jpg')
+
+  const appendRes = await fetch(appendUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: buildOAuth1Header('POST', appendUrl, creds),
+    },
+    body: form,
+  })
+  if (!appendRes.ok) {
+    const errText = await appendRes.text().catch(() => '')
+    throw new Error(`X media append HTTP ${appendRes.status}: ${errText.slice(0, 120)}`)
+  }
+
+  // Step 3: Finalize
+  const finalizeUrl = `https://api.x.com/2/media/upload/${mediaId}/finalize`
+  const finRes = await fetch(finalizeUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: buildOAuth1Header('POST', finalizeUrl, creds),
+    },
+  })
+  if (!finRes.ok) {
+    const errText = await finRes.text().catch(() => '')
+    throw new Error(`X media finalize HTTP ${finRes.status}: ${errText.slice(0, 120)}`)
+  }
+
+  return mediaId
+}
+
+async function postToX(params: {
+  text: string
+  files?: File[]
+  alts?: string[]
+  addCounter?: boolean
+}): Promise<{count: number; url?: string; mediaWarning?: string}> {
+  const creds = getXCreds()
+  const files = (params.files ?? []).filter(f => f instanceof File && f.size > 0).slice(0, 4)
+
+  const mediaIds: string[] = []
+  let mediaWarning: string | undefined
+
+  if (files.length > 0) {
+    try {
+      for (const file of files) {
+        const id = await uploadMediaToX(file, creds)
+        mediaIds.push(id)
+      }
+    } catch (err: any) {
+      console.warn('[studio] X media upload gagal, lanjut teks saja:', err?.message)
+      mediaWarning = 'gambar tidak terunggah, teks tetap terkirim'
+    }
+  }
+
+  const chunks = params.text.trim()
+    ? splitTextIntoThread(params.text, PLATFORM_LIMITS.x, {
+        mode: 'x',
+        addCounter: params.addCounter,
+      })
+    : mediaIds.length > 0
+      ? ['']
+      : []
+
+  if (chunks.length === 0) {
+    throw new Error('Konten X kosong.')
+  }
+
+  const tweetUrl = 'https://api.x.com/2/tweets'
+  let prevTweetId: string | undefined
+  let firstTweetId = ''
+
+  for (let i = 0; i < chunks.length; i++) {
+    const payload: Record<string, unknown> = {text: chunks[i]}
+    if (i === 0 && mediaIds.length > 0) {
+      payload.media = {media_ids: mediaIds}
+    }
+    if (prevTweetId) {
+      payload.reply = {in_reply_to_tweet_id: prevTweetId}
+    }
+
+    const res = await fetch(tweetUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: buildOAuth1Header('POST', tweetUrl, creds),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '')
+      throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 140)}`)
+    }
+
+    const data = await res.json().catch(() => ({}))
+    const tweetId = data?.data?.id ? String(data.data.id) : ''
+    if (i === 0 && tweetId) firstTweetId = tweetId
+    if (tweetId) prevTweetId = tweetId
+  }
+
+  return {
+    count: chunks.length,
+    url: firstTweetId ? `https://x.com/i/web/status/${firstTweetId}` : undefined,
+    mediaWarning,
   }
 }
 
-/* ── 5. Fitur 2: Upload Foto ke Zeens & Gallery ── */
+/* ── 5. Fitur 2: Upload Foto ke Zeens & Gallery (Full Features) ── */
 
 export async function publishGalleryPhoto(params: {
   files: File[]
+  alts: string[]
+  aspectRatios: (AspectRatio | undefined)[]
   caption: string
-  alt: string
+  tagsRaw: string
+  appendTagsToBsky: boolean
+  location: string
+  lang: string
+  contentLabel: string
   alsoPostToBluesky: boolean
+  crossThreads: boolean
+  threadsTag?: string
+  crossX: boolean
 }) {
   const validFiles = params.files.filter(f => f instanceof File && f.size > 0).slice(0, 4)
   if (validFiles.length === 0) {
     throw new Error('Pilih minimal 1 foto untuk diunggah ke galeri.')
   }
 
-  const {agent, did} = await getAuthedAgent()
+  const {agent, did, identifier} = await getAuthedAgent()
   const caption = params.caption.trim()
-  const alt = params.alt.trim()
+  const tags = parseTagList(params.tagsRaw)
+  const location = params.location.trim()
+  const langs = params.lang === 'both' ? ['id', 'en'] : params.lang ? [params.lang] : undefined
+  const labels = buildSelfLabels(params.contentLabel)
   const createdAt = new Date().toISOString()
 
-  const uploadedImages: {image: AtpBlob; alt: string}[] = []
-  for (const file of validFiles) {
-    const blob = await uploadImageBlob(agent, file)
-    uploadedImages.push({image: blob, alt})
+  const uploadedImages: {image: AtpBlob; alt: string; cid: string; aspectRatio?: AspectRatio}[] = []
+  for (let i = 0; i < validFiles.length; i++) {
+    const blob = await uploadImageBlob(agent, validFiles[i])
+    uploadedImages.push({
+      image: blob,
+      alt: (params.alts[i] || '').trim(),
+      cid: extractBlobCid(blob),
+      aspectRatio: params.aspectRatios[i],
+    })
   }
+
+  const zeensRecord: Record<string, unknown> = {
+    $type: 'app.photosky.feed.post',
+    text: caption,
+    images: uploadedImages.map(item => ({
+      image: item.image,
+      alt: item.alt,
+      ...(item.aspectRatio ? {aspectRatio: item.aspectRatio} : {}),
+    })),
+    createdAt,
+  }
+  if (tags.length > 0) zeensRecord.tags = tags
+  if (langs) zeensRecord.langs = langs
+  if (labels) zeensRecord.labels = labels
 
   const zeensRes = await agent.com.atproto.repo.createRecord({
     repo: did,
     collection: 'app.photosky.feed.post',
-    record: {
-      $type: 'app.photosky.feed.post',
-      text: caption,
-      images: uploadedImages,
-      createdAt,
-    },
+    record: zeensRecord,
   })
 
   const rkey = zeensRes.data.uri.split('/').pop()!
+
+  const metaRecord: Record<string, unknown> = {
+    $type: 'app.photosky.postMeta',
+    createdAt,
+  }
+  if (tags.length > 0) metaRecord.tags = tags
+  if (location) metaRecord.location = location
 
   await agent.com.atproto.repo.putRecord({
     repo: did,
     collection: 'app.photosky.postMeta',
     rkey,
-    record: {
-      $type: 'app.photosky.postMeta',
-      createdAt,
-    },
+    record: metaRecord,
   })
 
+  const extras: string[] = []
+  let bskyUrl: string | undefined
+
+  const hashtagSuffix =
+    params.appendTagsToBsky && tags.length > 0
+      ? tags.map(t => `#${t.replace(/\s+/g, '')}`).join(' ')
+      : ''
+  const socialText = [caption, hashtagSuffix].filter(Boolean).join('\n\n')
+
   if (params.alsoPostToBluesky) {
-    const rt = new RichText({text: caption})
-    await rt.detectFacets(agent)
-    await agent.com.atproto.repo.putRecord({
-      repo: did,
-      collection: 'app.bsky.feed.post',
-      rkey,
-      record: {
-        $type: 'app.bsky.feed.post',
-        text: rt.text,
-        facets: rt.facets,
-        embed: {
-          $type: 'app.bsky.embed.images',
-          images: uploadedImages,
-        },
-        createdAt,
-      },
+    const bskyOut = await createBskyThread({
+      agent,
+      did,
+      identifier,
+      text: socialText,
+      images: uploadedImages,
+      addCounter: false,
+      firstRkey: rkey,
+      langs,
+      labels,
+      tags: tags.length > 0 ? tags : undefined,
     })
+    bskyUrl = bskyOut.url
+    extras.push('Ikut diterbitkan ke Bluesky')
+  }
+
+  const imageUrls = uploadedImages
+    .map(img =>
+      img.cid ? `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${img.cid}@jpeg` : '',
+    )
+    .filter(Boolean)
+
+  if (params.crossThreads) {
+    try {
+      const cleanTag = sanitizeThreadsTag(params.threadsTag || tags[0])
+      const thOut = await postToThreads({
+        text: caption,
+        imageUrls,
+        topicTag: cleanTag,
+        addCounter: false,
+      })
+      const parts = [imageUrls.length > 1 ? `carousel ${imageUrls.length} foto` : '1 foto']
+      if (cleanTag) parts.push(`tag: ${cleanTag}`)
+      extras.push(`Terkirim ke Threads (${parts.join(', ')})`)
+      void thOut
+    } catch (err: any) {
+      extras.push(`Gagal ke Threads: ${err?.message || 'Error API'}`)
+    }
+  }
+
+  if (params.crossX) {
+    try {
+      const xOut = await postToX({
+        text: socialText,
+        files: validFiles,
+        alts: params.alts,
+        addCounter: false,
+      })
+      extras.push(`Terkirim ke X (${xOut.count} bagian)`)
+    } catch (err: any) {
+      extras.push(`Gagal ke X: ${err?.message || 'Error API'}`)
+    }
   }
 
   await purgeRedisKeys(['gallery', 'latest-photo', 'last-good:home:latest-photo'])
 
-  return {rkey, count: uploadedImages.length}
+  return {rkey, count: uploadedImages.length, bskyUrl, extras}
 }
 
 /* ── 6. Fitur 3: Publish Writing ke Leaflet (site.standard.document) ── */
+
+export type SerializedEditorBlock = {
+  id: string
+  type:
+    | 'text'
+    | 'header'
+    | 'blockquote'
+    | 'list'
+    | 'code'
+    | 'horizontalRule'
+    | 'image'
+    | 'website'
+    | 'bskyPost'
+  level?: 1 | 2 | 3 | 4 | 5 | 6
+  textSize?: 'default' | 'small' | 'large'
+  plaintext?: string
+  facets?: LeafletFacet[]
+  items?: {plaintext: string; facets?: LeafletFacet[]}[]
+  alt?: string
+  aspectRatio?: AspectRatio
+  imageField?: string
+  src?: string
+  title?: string
+  description?: string
+  postUrl?: string
+}
+
+async function resolveBskyPostRef(
+  agent: AtpAgent,
+  rawInput: string,
+): Promise<{uri: string; cid: string} | null> {
+  const input = rawInput.trim()
+  if (!input) return null
+
+  // Format AT URI: at://did:plc:.../app.bsky.feed.post/rkey
+  if (input.startsWith('at://')) {
+    const parts = input.replace(/^at:\/\//, '').split('/')
+    if (parts.length >= 3) {
+      const [repo, collection, rkey] = parts
+      const rec = await agent.com.atproto.repo.getRecord({repo, collection, rkey})
+      return {uri: rec.data.uri, cid: rec.data.cid ?? ''}
+    }
+  }
+
+  // Format URL: https://bsky.app/profile/{handleOrDid}/post/{rkey}
+  const match = input.match(/bsky\.app\/profile\/([^/]+)\/post\/([^/?#]+)/i)
+  if (!match) return null
+  const handleOrDid = match[1]
+  const rkey = match[2]
+
+  let repo = handleOrDid
+  if (!repo.startsWith('did:')) {
+    const resolved = await agent.resolveHandle({handle: handleOrDid})
+    repo = resolved.data.did
+  }
+  const rec = await agent.com.atproto.repo.getRecord({
+    repo,
+    collection: 'app.bsky.feed.post',
+    rkey,
+  })
+  return {uri: rec.data.uri, cid: rec.data.cid ?? ''}
+}
 
 export async function publishLeafletWriting(params: {
   title: string
   description: string
   markdown: string
+  blocksJson?: string
+  formData: FormData
   tagsRaw: string
   coverFile: File | null
 }) {
   const title = params.title.trim()
-  const markdown = params.markdown.trim()
-  if (!title || !markdown) {
-    throw new Error('Judul dan isi tulisan wajib diisi.')
+  if (!title) {
+    throw new Error('Judul tulisan wajib diisi.')
   }
 
   const {agent, did} = await getAuthedAgent()
@@ -438,10 +968,7 @@ export async function publishLeafletWriting(params: {
     coverImage = await uploadImageBlob(agent, params.coverFile)
   }
 
-  const tags = params.tagsRaw
-    .split(',')
-    .map(t => t.trim())
-    .filter(Boolean)
+  const tags = parseTagList(params.tagsRaw)
 
   let publication: string | undefined
   try {
@@ -461,7 +988,147 @@ export async function publishLeafletWriting(params: {
     // Abaikan jika belum ada dokumen sebelumnya
   }
 
-  const blocks = markdownToLeafletBlocks(markdown)
+  let blocks: LeafletBlock[] = []
+
+  if (params.blocksJson && params.blocksJson.trim()) {
+    const rawBlocks = JSON.parse(params.blocksJson) as SerializedEditorBlock[]
+    for (const item of rawBlocks) {
+      switch (item.type) {
+        case 'header': {
+          const text = (item.plaintext ?? '').trim()
+          if (!text) break
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.header',
+              level: item.level ?? 2,
+              plaintext: text,
+              ...(item.facets && item.facets.length > 0 ? {facets: item.facets} : {}),
+            },
+          })
+          break
+        }
+        case 'text': {
+          const text = (item.plaintext ?? '').trim()
+          if (!text) break
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.text',
+              plaintext: text,
+              ...(item.textSize && item.textSize !== 'default' ? {textSize: item.textSize} : {}),
+              ...(item.facets && item.facets.length > 0 ? {facets: item.facets} : {}),
+            },
+          })
+          break
+        }
+        case 'blockquote': {
+          const text = (item.plaintext ?? '').trim()
+          if (!text) break
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.blockquote',
+              plaintext: text,
+              ...(item.facets && item.facets.length > 0 ? {facets: item.facets} : {}),
+            },
+          })
+          break
+        }
+        case 'list': {
+          const listItems = (item.items ?? []).filter(li => (li.plaintext ?? '').trim().length > 0)
+          if (listItems.length === 0) break
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.list',
+              children: {
+                content: listItems.map(li => ({
+                  $type: 'pub.leaflet.blocks.text',
+                  plaintext: li.plaintext.trim(),
+                  ...(li.facets && li.facets.length > 0 ? {facets: li.facets} : {}),
+                })),
+              },
+            },
+          })
+          break
+        }
+        case 'code': {
+          const codeText = item.plaintext ?? ''
+          if (!codeText.trim()) break
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.code',
+              plaintext: codeText,
+            },
+          })
+          break
+        }
+        case 'horizontalRule': {
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {$type: 'pub.leaflet.blocks.horizontalRule'},
+          })
+          break
+        }
+        case 'image': {
+          if (!item.imageField) break
+          const fileVal = params.formData.get(item.imageField)
+          if (!(fileVal instanceof File) || fileVal.size === 0) break
+          const blob = await uploadImageBlob(agent, fileVal)
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.image',
+              image: blob,
+              alt: (item.alt ?? '').trim(),
+              aspectRatio: item.aspectRatio ?? {width: 1600, height: 1200},
+            },
+          })
+          break
+        }
+        case 'website': {
+          const src = (item.src ?? '').trim()
+          if (!src) break
+          blocks.push({
+            $type: 'pub.leaflet.pages.linearDocument#block',
+            block: {
+              $type: 'pub.leaflet.blocks.website',
+              src: /^https?:\/\//i.test(src) ? src : `https://${src}`,
+              ...(item.title?.trim() ? {title: item.title.trim()} : {}),
+              ...(item.description?.trim() ? {description: item.description.trim()} : {}),
+            },
+          })
+          break
+        }
+        case 'bskyPost': {
+          if (!item.postUrl?.trim()) break
+          try {
+            const ref = await resolveBskyPostRef(agent, item.postUrl)
+            if (ref && ref.uri && ref.cid) {
+              blocks.push({
+                $type: 'pub.leaflet.pages.linearDocument#block',
+                block: {
+                  $type: 'pub.leaflet.blocks.bskyPost',
+                  postRef: ref,
+                },
+              })
+            }
+          } catch (err) {
+            console.warn('[studio] Gagal resolve embed Bluesky post:', err)
+          }
+          break
+        }
+      }
+    }
+  } else {
+    blocks = markdownToLeafletBlocks(params.markdown.trim())
+  }
+
+  if (blocks.length === 0) {
+    throw new Error('Isi tulisan masih kosong. Tambahkan minimal 1 blok konten.')
+  }
 
   const record: Record<string, unknown> = {
     $type: 'site.standard.document',
@@ -496,7 +1163,7 @@ export async function publishLeafletWriting(params: {
   return {rkey, title}
 }
 
-/* ── Compiler Markdown -> Leaflet Blocks (dengan UTF-8 byte offset akurat) ── */
+/* ── Compiler Markdown -> Leaflet Blocks (cadangan) ── */
 
 function markdownToLeafletBlocks(md: string): LeafletBlock[] {
   const lines = md.replace(/\r\n/g, '\n').split('\n')
