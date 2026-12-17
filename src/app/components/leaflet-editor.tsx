@@ -428,12 +428,48 @@ function RichEditable({
 
 /* ── Komponen Utama LeafletEditor ── */
 
+export type ImportedMarkdownMeta = {
+  title?: string
+  description?: string
+  tags?: string
+}
+
+function extractFrontmatter(raw: string): {meta: ImportedMarkdownMeta; body: string} {
+  const normalized = raw.replace(/
+/g, '
+')
+  const match = normalized.match(/^---
+([\s\S]*?)
+---
+?/)
+  if (!match) return {meta: {}, body: normalized}
+
+  const meta: ImportedMarkdownMeta = {}
+  const fmLines = match[1].split('
+')
+  for (const line of fmLines) {
+    const idx = line.indexOf(':')
+    if (idx === -1) continue
+    const key = line.slice(0, idx).trim().toLowerCase()
+    const val = line.slice(idx + 1).trim().replace(/^["']|["']$/g, '')
+    if (!val) continue
+    if (key === 'title') meta.title = val
+    else if (key === 'description' || key === 'summary' || key === 'excerpt') meta.description = val
+    else if (key === 'tags') {
+      meta.tags = val.replace(/^\[|\]$/g, '').split(',').map(t => t.trim().replace(/^["']|["']$/g, '')).filter(Boolean).join(', ')
+    }
+  }
+  return {meta, body: normalized.slice(match[0].length)}
+}
+
 export function LeafletEditor({
   blocks,
   onChange,
+  onImportMeta,
 }: {
   blocks: EditorBlock[]
   onChange: (next: EditorBlock[]) => void
+  onImportMeta?: (meta: ImportedMarkdownMeta) => void
 }) {
   const [slashOpenFor, setSlashOpenFor] = useState<string | null>(null)
   const [showAddMenu, setShowAddMenu] = useState(false)
@@ -532,12 +568,40 @@ export function LeafletEditor({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowImportMd(v => !v)}
-          className="rounded-lg border border-[var(--n-242424)] px-2 py-1 font-mono text-[10px] text-[var(--n-888888)] hover:text-[var(--n-f0f0f0)] transition-colors">
-          {showImportMd ? 'Tutup Impor' : 'Impor MD'}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <label
+            title="Upload file .md dari perangkat"
+            className="cursor-pointer rounded-lg border border-[var(--n-262626)] bg-[var(--n-1a1a1a)] px-2 py-1 font-mono text-[10px] text-[#4a9eff] hover:border-[#4a9eff] transition-colors">
+            Upload .md
+            <input
+              type="file"
+              accept=".md,.markdown,text/markdown,text/plain"
+              className="hidden"
+              onChange={async e => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                const raw = await file.text()
+                const {meta, body} = extractFrontmatter(raw)
+                // Jika tidak ada frontmatter title, pakai nama file sebagai judul cadangan
+                if (!meta.title && file.name) {
+                  meta.title = file.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' ').trim()
+                }
+                if (onImportMeta && (meta.title || meta.description || meta.tags)) {
+                  onImportMeta(meta)
+                }
+                onChange(parseMarkdownToEditorBlocks(body))
+                setShowImportMd(false)
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowImportMd(v => !v)}
+            className="rounded-lg border border-[var(--n-242424)] px-2 py-1 font-mono text-[10px] text-[var(--n-888888)] hover:text-[var(--n-f0f0f0)] transition-colors">
+            {showImportMd ? 'Tutup Impor' : 'Tempel MD'}
+          </button>
+        </div>
       </div>
 
       {/* Panel Impor Markdown opsional */}
