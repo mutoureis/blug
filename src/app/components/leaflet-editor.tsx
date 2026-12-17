@@ -435,18 +435,12 @@ export type ImportedMarkdownMeta = {
 }
 
 function extractFrontmatter(raw: string): {meta: ImportedMarkdownMeta; body: string} {
-  const normalized = raw.replace(/
-/g, '
-')
-  const match = normalized.match(/^---
-([\s\S]*?)
----
-?/)
+  const normalized = raw.replace(/\r\n/g, '\n')
+  const match = normalized.match(/^---\n([\s\S]*?)\n---\n?/)
   if (!match) return {meta: {}, body: normalized}
 
   const meta: ImportedMarkdownMeta = {}
-  const fmLines = match[1].split('
-')
+  const fmLines = match[1].split('\n')
   for (const line of fmLines) {
     const idx = line.indexOf(':')
     if (idx === -1) continue
