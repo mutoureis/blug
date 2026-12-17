@@ -318,3 +318,54 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
 
 const PAGE_SIZE = 24
 
+
+export default function Gallery() {
+  const {posts} = useLoaderData<typeof loader>() as unknown as {posts: PhotoPost[]; did: string}
+  const [lightboxPost, setLightboxPost] = useState<PhotoPost | null>(null)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+
+  const visible = posts.slice(0, visibleCount)
+  const hasMore = visibleCount < posts.length
+
+  // Muat 24 post dulu; sisanya otomatis saat dasar daftar mendekati layar.
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || !hasMore) return
+    const io = new IntersectionObserver(
+      entries => { if (entries[0].isIntersecting) setVisibleCount(c => c + PAGE_SIZE) },
+      {rootMargin: '600px'},
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, visibleCount])
+
+  return (
+    <div className="mx-auto w-full max-w-[1080px] px-5 pt-3 pb-8 min-w-0">
+        {lightboxPost && (
+          <Lightbox
+            images={lightboxPost.images}
+            initialIndex={0}
+            dateLabel={formatDate(lightboxPost.createdAt)}
+            onClose={() => setLightboxPost(null)}
+          />
+        )}
+
+        <h1 className="pg">Gallery<span className="text-[#4a9eff]">.</span></h1>
+        <p className="sub">Just dropping some memories here.</p>
+
+        {posts.length === 0 ? (
+          <p className="font-mono text-[19px] text-[var(--n-555555)]">Belum ada foto.</p>
+        ) : (
+          <>
+            <div className="columns-2 md:columns-3 gap-3">
+              {visible.map((post, i) => (
+                <PhotoTile key={post.createdAt + i} post={post} eager={i < 6} onClick={() => setLightboxPost(post)} />
+              ))}
+            </div>
+            {hasMore && <div ref={sentinelRef} className="h-12" aria-hidden="true" />}
+          </>
+        )}
+    </div>
+  )
+}

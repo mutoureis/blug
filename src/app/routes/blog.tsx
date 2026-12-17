@@ -62,3 +62,54 @@ export const meta: MetaFunction = () => [
 ]
 
 
+
+export default function Blog() {
+  const {posts} = useLoaderData<typeof loader>()
+  const [query, setQuery] = useState('')
+
+  const entries = useMemo(
+    () =>
+      posts
+        .map(p => ({
+          key: `post-${p.rkey}`,
+          href: `/posts/${p.rkey}`,
+          title: String(p.title),
+          date: new Date(p.publishedAt),
+          tags: p.tags ?? [],
+          excerpt: p.description,
+        }))
+        .sort((a, b) => b.date.getTime() - a.date.getTime()),
+    [posts],
+  )
+
+  const q = query.trim().toLowerCase()
+  const filtered = entries.filter(
+    e => !q || [e.title, e.excerpt ?? '', ...e.tags].some(v => v.toLowerCase().includes(q)),
+  )
+
+  return (
+    <div className="narrow">
+      <h1 className="pg">Writing<span className="text-[#4a9eff]">.</span></h1>
+      <p className="sub">Just writing random stuff here.</p>
+      <input
+        type="search"
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder="Search writing…"
+        aria-label="Search writing"
+        className="box w-full mb-3 outline-none focus:border-[#4a9eff]"
+      />
+      <div className="grid gap-3">
+        {filtered.map((entry, i) => (
+          <Link key={entry.key} to={entry.href} prefetch="intent" className="box">
+            <h3 className="font-display text-[19px] leading-snug">{entry.title}</h3>
+            <p className="text-[13px] text-[var(--n-8b8b93)]">
+              {i === 0 && !q ? 'Latest · ' : ''}{formatDate(entry.date)}
+            </p>
+          </Link>
+        ))}
+        {filtered.length === 0 && <p className="sub">Nothing here yet.</p>}
+      </div>
+    </div>
+  )
+}
