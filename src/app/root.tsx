@@ -16,7 +16,6 @@ import {json, LinksFunction} from '@remix-run/node'
 import styles from './tailwind.css?url'
 import {getProfile} from 'src/atproto'
 import {AppBskyActorDefs} from '@atproto/api'
-import {VisitBadge} from './components/visit-badge.js'
 
 export const links: LinksFunction = () => [
   {rel: 'stylesheet', href: styles},
@@ -182,13 +181,6 @@ export function Layout({children}: {children: React.ReactNode}) {
             }}>
             {children}
           </main>
-
-          <footer className="mx-auto w-full max-w-[720px] px-5 py-6 flex items-center justify-between text-[13px] text-[var(--n-8b8b93)]">
-            <span>
-              <Link to="/privacy">Privacy</Link> · <Link to="/studio">Studio</Link>
-            </span>
-            <VisitBadge />
-          </footer>
         </div>
 
         <ScrollRestoration />
