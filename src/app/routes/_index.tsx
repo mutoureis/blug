@@ -1,3 +1,5 @@
+import {useEffect} from 'react'
+import {VisitBadge} from '../components/visit-badge'
 import {json, MetaFunction} from '@remix-run/node'
 import {Link, useLoaderData} from '@remix-run/react'
 import {getPosts} from '../../atproto/index.js'
@@ -166,11 +168,27 @@ const LANGUAGES = ['Indonesian', 'English', 'Turkish', 'Arabic']
 export default function About() {
   const {post, photo, presence} = useLoaderData<typeof loader>()
 
+  // Desktop: scroll mouse di mana pun (termasuk kolom kiri) menggerakkan kolom kanan.
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || !window.matchMedia('(min-width: 1024px)').matches) return
+      const right = document.querySelector<HTMLElement>('.home-right')
+      if (!right || right.contains(e.target as Node)) return
+      // Layar pendek: kalau isi kolom kiri terpotong, biarkan kolom kiri bisa di-scroll.
+      const left = document.querySelector<HTMLElement>('.home-left')
+      if (left && left.contains(e.target as Node) && left.scrollHeight > left.clientHeight + 1) return
+      e.preventDefault()
+      right.scrollBy({top: e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY})
+    }
+    window.addEventListener('wheel', onWheel, {passive: false})
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [])
+
   return (
-    <div className="mx-auto w-full max-w-3xl lg:max-w-[1120px] px-6 md:px-14 lg:px-10 pt-8 pb-3 sm:py-12 lg:py-16 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:gap-16 xl:gap-24">
+    <div className="home-grid mx-auto w-full max-w-3xl lg:max-w-[1120px] px-6 md:px-14 lg:px-10 pt-8 pb-3 sm:py-12 lg:py-16 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:gap-16 xl:gap-24">
 
       {/* ── Kolom kiri: profil (menempel saat scroll di desktop) ── */}
-      <aside className="lg:sticky lg:top-28 lg:self-start">
+      <aside className="home-left">
 
         <Hero initial={presence as unknown as LanyardData | null} />
 
@@ -181,10 +199,11 @@ export default function About() {
 
         {/* Now playing — di HP & desktop tampil di sini (kartu lengkap dengan progress) */}
         <NowPlayingCard className="mb-6 lg:mb-8" />
+        <VisitBadge />
       </aside>
 
       {/* ── Kolom kanan: tulisan/foto terbaru + timeline ── */}
-      <div className="min-w-0 lg:pt-1">
+      <div className="home-right min-w-0 lg:pt-1">
         {/* Dua kartu atas: tulisan terbaru & foto terbaru. Sekaligus jalan pintas ke Writing/Gallery. */}
         <HomeTiles post={post} photo={photo} />
 
