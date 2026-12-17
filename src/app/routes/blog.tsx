@@ -76,6 +76,7 @@ export default function Blog() {
           title: String(p.title),
           date: new Date(p.publishedAt),
           tags: p.tags ?? [],
+          image: p.image,
           excerpt: p.description,
         }))
         .sort((a, b) => b.date.getTime() - a.date.getTime()),
@@ -83,8 +84,10 @@ export default function Blog() {
   )
 
   const q = query.trim().toLowerCase()
+  const [tag, setTag] = useState('')
+  const allTags = [...new Set(entries.flatMap(e => e.tags))].sort()
   const filtered = entries.filter(
-    e => !q || [e.title, e.excerpt ?? '', ...e.tags].some(v => v.toLowerCase().includes(q)),
+    e => (!tag || e.tags.includes(tag)) && (!q || [e.title, e.excerpt ?? '', ...e.tags].some(v => v.toLowerCase().includes(q))),
   )
 
   return (
@@ -99,12 +102,32 @@ export default function Blog() {
         aria-label="Search writing"
         className="box w-full mb-3 outline-none focus:border-[#4a9eff]"
       />
+      {allTags.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-4" aria-label="Filter by tag">
+          {['', ...allTags].map(t => (
+            <button
+              key={t || 'all'}
+              type="button"
+              onClick={() => setTag(t)}
+              aria-pressed={tag === t}
+              className={`rounded-full border px-3 py-1 text-[13px] ${tag === t ? 'border-[#4a9eff] text-[#4a9eff]' : 'border-[var(--n-1e1e1e)] text-[var(--n-8b8b93)]'}`}>
+              {t || 'All'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-3">
         {filtered.map((entry, i) => (
-          <Link key={entry.key} to={entry.href} prefetch="intent" className="box">
-            <h3 className="font-display text-[19px] leading-snug">{entry.title}</h3>
-            <p className="text-[13px] text-[var(--n-8b8b93)]">
-              {i === 0 && !q ? 'Latest · ' : ''}{formatDate(entry.date)}
+          <Link key={entry.key} to={entry.href} prefetch="intent" className="box relative overflow-hidden min-h-[96px]">
+            {entry.image && (
+              <>
+                <img src={entry.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover grayscale opacity-30" />
+                <span className="absolute inset-0 bg-gradient-to-r from-[var(--n-111111)] via-[rgba(var(--paper),0.6)] to-transparent" />
+              </>
+            )}
+            <h3 className="relative font-display text-[19px] leading-snug">{entry.title}</h3>
+            <p className="relative text-[13px] text-[var(--n-8b8b93)]">
+              {i === 0 && !q && !tag ? 'Latest · ' : ''}{formatDate(entry.date)}
             </p>
           </Link>
         ))}
