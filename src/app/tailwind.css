@@ -4,33 +4,33 @@
 
 :root {
   --ink: 255,255,255;
-  --paper: 10,10,10;
+  --paper: 5,7,13;
   --n-000000: #000000;
-  --n-0a0a0a: #0a0a0a;
+  --n-0a0a0a: #05070d;
   --n-0d0d0d: #0d0d0d;
   --n-0e0e10: #0e0e10;
   --n-0f0f0f: #0f0f0f;
-  --n-0f0f10: #121214;
+  --n-0f0f10: #0e1320;
   --n-0f1722: #0f1722;
-  --n-101012: #121214;
-  --n-111111: #121214;
-  --n-121212: #121214;
-  --n-121214: #121214;
+  --n-101012: #0e1320;
+  --n-111111: #0e1320;
+  --n-121212: #0e1320;
+  --n-121214: #0e1320;
   --n-141414: #141414;
-  --n-141416: #121214;
-  --n-151515: #121214;
+  --n-141416: #0e1320;
+  --n-151515: #0e1320;
   --n-161616: #161616;
-  --n-1a1a1a: #222226;
+  --n-1a1a1a: #161b27;
   --n-1c1c1c: #1c1c1c;
-  --n-1c1c1f: #222226;
+  --n-1c1c1f: #161b27;
   --n-1d1d1d: #1d1d1d;
-  --n-1e1e1e: #222226;
+  --n-1e1e1e: #161b27;
   --n-1f1010: #1f1010;
-  --n-1f1f1f: #222226;
-  --n-222222: #222226;
+  --n-1f1f1f: #161b27;
+  --n-222222: #161b27;
   --n-232326: #232326;
-  --n-242424: #222226;
-  --n-262626: #222226;
+  --n-242424: #161b27;
+  --n-262626: #161b27;
   --n-26262a: #26262a;
   --n-2a2a2a: #2a2a2a;
   --n-2a2f36: #2a2f36;
@@ -42,23 +42,23 @@
   --n-3f3f46: #3f3f46;
   --n-444444: #444444;
   --n-4a4a52: #4a4a52;
-  --n-555555: #97979f;
+  --n-555555: #727a8c;
   --n-5a5a62: #5a5a62;
-  --n-666666: #97979f;
+  --n-666666: #727a8c;
   --n-6b6b73: #6b6b73;
   --n-6c6c74: #6c6c74;
   --n-71717a: #71717a;
   --n-747f8d: #747f8d;
   --n-777777: #777777;
-  --n-888888: #97979f;
-  --n-8b8b93: #97979f;
+  --n-888888: #9aa1b0;
+  --n-8b8b93: #9aa1b0;
   --n-999999: #999999;
   --n-9a9aa2: #9a9aa2;
   --n-9aa7b8: #9aa7b8;
   --n-a0a0a8: #a0a0a8;
   --n-a1a1aa: #a1a1aa;
   --n-a8a8b0: #a8a8b0;
-  --n-aaaaaa: #97979f;
+  --n-aaaaaa: #9aa1b0;
   --n-b0b0b0: #b0b0b0;
   --n-b0b0b8: #b0b0b8;
   --n-b8b8c0: #b8b8c0;
@@ -72,15 +72,15 @@
   --n-d8d8d8: #d8d8d8;
   --n-e0e0e0: #e0e0e0;
   --n-e4e4e7: #e4e4e7;
-  --n-f0f0f0: #eeeeee;
+  --n-f0f0f0: #f2f4f8;
   --n-fafafa: #fafafa;
 }
 :root[data-theme='light'] {
   color-scheme: light;
   --ink: 0,0,0;
-  --paper: 246,247,249;
-  --n-000000: #f6f7f9;
-  --n-0a0a0a: #f6f7f9;
+  --paper: 242,245,251;
+  --n-000000: #f2f5fb;
+  --n-0a0a0a: #f2f5fb;
   --n-0d0d0d: #ffffff;
   --n-0e0e10: #ffffff;
   --n-0f0f0f: #ffffff;
@@ -94,17 +94,17 @@
   --n-141416: #ffffff;
   --n-151515: #ffffff;
   --n-161616: #ffffff;
-  --n-1a1a1a: #e1e4e9;
+  --n-1a1a1a: #dde3ee;
   --n-1c1c1c: #ffffff;
-  --n-1c1c1f: #e1e4e9;
+  --n-1c1c1f: #dde3ee;
   --n-1d1d1d: #e3e3e3;
-  --n-1e1e1e: #e1e4e9;
+  --n-1e1e1e: #dde3ee;
   --n-1f1010: #ffffff;
-  --n-1f1f1f: #e1e4e9;
-  --n-222222: #e1e4e9;
+  --n-1f1f1f: #dde3ee;
+  --n-222222: #dde3ee;
   --n-232326: #dedede;
-  --n-242424: #e1e4e9;
-  --n-262626: #e1e4e9;
+  --n-242424: #dde3ee;
+  --n-262626: #dde3ee;
   --n-26262a: #dcdcdc;
   --n-2a2a2a: #dbdbdb;
   --n-2a2f36: #d8d8d8;
@@ -551,4 +551,63 @@ body::before { display: none; }
   .home-grid { height: calc(100dvh - 62px); overflow: hidden; grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
   .home-left, .home-right { min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 48px; }
   .home-left { padding: 12px 0 48px 12px; margin: -12px 0 0 -12px; }
+}
+
+
+/* ═════════ Tema baru: IBM Plex + biru-hitam ═════════
+   Blok ini sengaja di paling bawah supaya menimpa aturan lama di atasnya. */
+:root {
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --accent: #4a9eff;
+  --glow: rgba(45, 90, 210, 0.4);
+  --glow2: rgba(30, 60, 150, 0.26);
+}
+:root[data-theme='light'] {
+  --glow: rgba(80, 130, 255, 0.24);
+  --glow2: rgba(80, 130, 255, 0.12);
+}
+body, .font-sans { font-family: var(--font-sans); font-optical-sizing: auto; font-weight: 400; font-size: 17px; }
+.font-display { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.03em; }
+.font-mono { font-family: var(--font-mono); font-weight: 400; }
+code, pre, kbd { font-family: var(--font-mono); }
+
+/* Cahaya biru dari atas halaman (menggantikan grain lama) */
+body::before {
+  display: block;
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 1;
+  mix-blend-mode: normal;
+  background:
+    radial-gradient(95% 52% at 40% -6%, var(--glow), transparent 72%),
+    radial-gradient(60% 38% at 105% 4%, var(--glow2), transparent 70%);
+}
+
+.pg { font-family: var(--font-sans); font-weight: 700; font-size: 3.75rem; line-height: 1; letter-spacing: -0.04em; margin: 8px 0 0; }
+.sub { font-size: 18px; line-height: 1.5; font-weight: 400; color: var(--n-8b8b93); margin: 14px 0 40px; }
+.narrow { display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; max-width: 720px; margin: 0 auto; padding: 12px 20px 0; }
+
+/* Label kecil kapital (judul seksi) dan keterangan (tanggal/periode): sengaja beda terang */
+.eyebrow { font-family: var(--font-mono); font-size: 13px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--n-8b8b93); }
+.meta { font-family: var(--font-mono); font-size: 12px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--n-666666); }
+
+/* Isi tulisan: berlaku untuk semua post, lama maupun baru */
+.post { max-width: 680px; }
+.post-body .post-text, .post-body li { font-size: 18px; line-height: 1.8; font-weight: 400; color: var(--n-post); }
+.post-body h1, .post-body h2, .post-body h3 { font-family: var(--font-sans); font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; margin-top: 1.2em; }
+.post-body h1 { font-size: 32px; }
+.post-body h2 { font-size: 28px; }
+.post-body h3 { font-size: 22px; }
+.post-body strong { font-weight: 600; color: var(--n-f0f0f0); }
+.post-body li::marker { color: var(--n-666666); }
+:root { --n-post: #d3d8e2; }
+:root[data-theme='light'] { --n-post: #2b3243; }
+
+/* Header baru ±71px: samakan tinggi kolom Home di desktop */
+@media (min-width: 1024px) {
+  .home-grid { height: calc(100dvh - 71px); }
 }

@@ -23,8 +23,7 @@ export const links: LinksFunction = () => [
   {rel: 'manifest', href: '/manifest.webmanifest'},
   {rel: 'preconnect', href: 'https://fonts.googleapis.com'},
   {rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous'},
-  {href: 'https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap', rel: 'stylesheet'},
-  {href: 'https://fonts.googleapis.com/css2?family=Recursive:wght,CASL,MONO@400..600,0..1,0..1&display=swap', rel: 'stylesheet'},
+  {href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap', rel: 'stylesheet'},
 ]
 
 export const loader = async () => {
@@ -59,6 +58,19 @@ export function Layout({children}: {children: React.ReactNode}) {
   const dragging = React.useRef(false)
   const swipeBlocked = React.useRef(false)
   const [dragOffset, setDragOffset] = React.useState(0)
+
+  // Tinggi navigasi bawah diukur supaya isi halaman (dan "↑ top") berhenti tepat di atasnya.
+  const navRef = React.useRef<HTMLElement | null>(null)
+  React.useEffect(() => {
+    const el = navRef.current
+    if (!el) return
+    const set = () => document.documentElement.style.setProperty('--nav-h', `${el.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    if (document.fonts) document.fonts.ready.then(set)
+    return () => ro.disconnect()
+  }, [])
 
   const navItems: NavItemDef[] = [
     {key: 'home', label: 'Home', href: '/', selected: location.pathname === '/'},
@@ -131,7 +143,7 @@ export function Layout({children}: {children: React.ReactNode}) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#0a0a0a" />
+        <meta name="theme-color" content="#05070d" />
         {/* Site-wide social preview defaults — individual routes can still
             override title/description via their own meta() export. */}
         <meta property="og:type" content="website" />
@@ -144,16 +156,16 @@ export function Layout({children}: {children: React.ReactNode}) {
         <script async src="https://embed.bsky.app/static/embed.js" />
       </head>
       <body
-        className="flex flex-col min-h-screen bg-[var(--n-0a0a0a)] text-[var(--n-f0f0f0)] antialiased font-sans pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+        className="flex flex-col min-h-screen bg-[var(--n-0a0a0a)] text-[var(--n-f0f0f0)] antialiased font-sans pb-[var(--nav-h,64px)] sm:pb-0">
 
         {/* Scroll progress bar */}
         <div id="scroll-progress" className="fixed top-0 left-0 h-[2px] bg-[#4a9eff] z-[200] w-0 transition-[width] duration-100" />
 
         <div className="flex flex-col flex-1">
           {/* NAV — cuma dipakai di desktop, karena mobile udah dihandle pill bawah */}
-          <header className="sticky top-0 z-40 bg-[var(--n-0a0a0a)] border-b border-[var(--n-1e1e1e)]">
-            <div className="mx-auto w-full max-w-[1080px] px-5 py-3 flex items-center justify-between">
-            <Link to="/" className="font-display text-[20px]">
+          <header className="relative z-40">
+            <div className="mx-auto w-full max-w-[1080px] px-5 pt-5 pb-6 flex items-center justify-between">
+            <Link to="/" className="font-display text-[27px] leading-none tracking-[-0.03em]">
               mutho<span className="text-[#4a9eff]">.</span>my<span className="text-[#4a9eff]">.</span>id
             </Link>
             <nav className="hidden sm:flex gap-1">
@@ -164,13 +176,16 @@ export function Layout({children}: {children: React.ReactNode}) {
           </header>
 
           {/* ── Mobile: pill nav ngambang di bawah layar ── */}
-          <nav className="sm:hidden fixed inset-x-0 bottom-0 z-50 flex justify-around border-t border-[var(--n-1e1e1e)] bg-[var(--n-111111)] px-2 pt-2 pb-[calc(8px+env(safe-area-inset-bottom,0px))]">
+          <nav
+            ref={navRef}
+            style={{background: 'color-mix(in srgb, var(--n-0a0a0a) 82%, transparent)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)'}}
+            className="sm:hidden fixed inset-x-0 bottom-0 z-50 flex justify-center gap-1.5 border-t border-[var(--n-1e1e1e)] px-3 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom,0px))]">
             {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
           </nav>
 
           {/* Konten — live drag transform saat swipe, plus fade halus tiap ganti halaman/loader jalan */}
           <main
-            className="flex-1"
+            className="flex-1 flex flex-col"
             style={{
               transform: isMainPage && dragOffset !== 0 ? `translateX(${dragOffset}px)` : 'none',
               opacity: isNavigating ? 0.6 : 1,
@@ -227,19 +242,26 @@ type NavItemDef = {
 }
 
 function PillNavItem({item}: {item: NavItemDef}) {
+  // Teks saja + titik biru kecil sebagai penanda halaman aktif.
   const inner = (
-    // Mobile: ikon di atas label (pill bawah). Desktop (sm+): ikon & label sebaris, label 13px supaya nyaman dibaca.
-    <div className={`flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-full transition-colors sm:flex-row sm:gap-2 sm:px-4 sm:py-2 ${
-      item.selected ? 'bg-white/[0.08] text-[var(--n-f0f0f0)]' : 'text-[var(--n-666666)] hover:text-[var(--n-aaaaaa)]'
-    }`}>
-      <span className="font-mono text-[14px] tracking-[0.04em] leading-none">{item.label}</span>
+    <div
+      className={`relative px-3 pt-2 pb-3.5 text-center text-[16px] font-medium leading-none transition-colors sm:px-4 sm:pb-4 ${
+        item.selected ? 'text-[var(--n-f0f0f0)]' : 'text-[var(--n-666666)] hover:text-[var(--n-aaaaaa)]'
+      }`}>
+      {item.label}
+      <span
+        className={`absolute left-1/2 bottom-1 -ml-0.5 h-1 w-1 rounded-full bg-[#4a9eff] transition-transform ${
+          item.selected ? 'scale-100' : 'scale-0'
+        }`}
+      />
     </div>
   )
+  const cls = 'flex-1 max-w-[120px] sm:flex-none sm:max-w-none'
   if (item.href) {
-    return <Link to={item.href} prefetch="intent" className="shrink-0">{inner}</Link>
+    return <Link to={item.href} prefetch="intent" className={cls}>{inner}</Link>
   }
   return (
-    <button type="button" onClick={item.onClick} aria-pressed={item.selected} className="shrink-0">
+    <button type="button" onClick={item.onClick} aria-pressed={item.selected} className={cls}>
       {inner}
     </button>
   )
