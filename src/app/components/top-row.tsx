@@ -2,7 +2,7 @@
 export function TopRow({className = ''}: {className?: string}) {
   return (
     <div className={`mt-auto pt-10 ${className}`}>
-      <div className="border-t border-[var(--n-1e1e1e)] pt-5">
+      <div className="border-t border-[var(--n-1e1e1e)] pt-5 pb-3.5">
         <button
           type="button"
           onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
