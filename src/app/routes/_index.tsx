@@ -192,14 +192,13 @@ export default function About() {
 
         <Hero initial={presence as unknown as LanyardData | null} />
 
-        <p className="font-sans text-[16px] sm:text-[17px] text-[var(--n-8b8b93)] leading-[1.75] max-w-[540px] lg:max-w-none mb-8 lg:mb-10">
-          A vagabond, forever teacher and student. A coffee addict who loves to ramble about coffee,
-          manga, anime, movies, books, JRPGs, philosophy, and psychology.
+        <p className="font-sans text-[15px] sm:text-[16px] text-[var(--n-8b8b93)] leading-[1.8] max-w-[540px] lg:max-w-none mb-7 lg:mb-8">
+          A coffee addict who loves to ramble about manga, anime, movies, books, JRPGs, philosophy, and
+          psychology.
         </p>
 
         {/* Now playing — di HP & desktop tampil di sini (kartu lengkap dengan progress) */}
-        <NowPlayingCard className="mb-6 lg:mb-8" />
-        <VisitBadge />
+        <NowPlayingCard className="mb-9 lg:mb-10" />
       </aside>
 
       {/* ── Kolom kanan: tulisan/foto terbaru + timeline ── */}
@@ -227,6 +226,10 @@ export default function About() {
         <Section label="Languages">
           <li className="text-[16px] text-[var(--n-f0f0f0)]">{LANGUAGES.join(', ')}</li>
         </Section>
+
+        <div className="pt-2 pb-4">
+          <VisitBadge />
+        </div>
       </div>
 
     </div>
@@ -348,35 +351,27 @@ function activityVerb(type: number): string {
 
 /* ── Kartu tulisan terbaru + foto terbaru (HP) ── */
 
-const THUMB_CLS =
-  'relative block aspect-[4/5] rounded-[10px] border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] overflow-hidden'
+const THUMB_CLS = 'relative block aspect-square rounded-lg bg-[var(--n-111111)] overflow-hidden'
 const IMG_CLS =
-  'absolute inset-0 w-full h-full object-cover grayscale-[.85] brightness-[.8] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-95 group-hover:scale-105 group-active:grayscale-0 group-active:brightness-95'
-const TAG_CLS =
-  'absolute top-2.5 left-2.5 font-mono text-[10px] tracking-[0.14em] uppercase px-2 py-1 rounded-full bg-black/50 backdrop-blur-md text-[#f0f0f0]'
+  'absolute inset-0 w-full h-full object-cover opacity-80 grayscale-[.6] transition duration-500 ease-out group-hover:opacity-100 group-hover:grayscale-0 group-active:opacity-100 group-active:grayscale-0'
 
-function TileCaption({title, meta}: {title: string; meta: string}) {
+function TileCaption({label, title, meta}: {label: string; title: string; meta: string}) {
   return (
-    <div className="pt-3">
-      <h3 className="font-display text-[17px] leading-snug text-[var(--n-f0f0f0)] flex justify-between gap-1.5">
-        <span className="line-clamp-2">{title}</span>
-        <b className="font-normal text-[var(--n-8b8b93)] transition group-hover:translate-x-[3px] group-hover:text-[#4a9eff]">→</b>
-      </h3>
-      <p className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-1">{meta}</p>
+    <div className="pt-2.5">
+      <p className="font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--n-666666)] mb-1">{label}</p>
+      <h3 className="font-display text-[16px] leading-snug text-[var(--n-f0f0f0)] line-clamp-2">{title}</h3>
+      <p className="font-mono text-[11px] text-[var(--n-666666)] mt-1">{meta}</p>
     </div>
   )
 }
 
 function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto | null}) {
   return (
-    <div className="grid grid-cols-2 gap-[18px] lg:gap-6 mb-8 lg:mb-14">
+    <div className="grid grid-cols-2 gap-4 lg:gap-6 mb-8 lg:mb-14">
       {post ? (
         <Link to={`/posts/${post.rkey}`} prefetch="intent" className="group block">
-          <div className={THUMB_CLS}>
-            {post.image && <ResilientImage src={post.image} className={IMG_CLS} />}
-            <span className={TAG_CLS}>Writing</span>
-          </div>
-          <TileCaption title={post.title} meta={formatDate(post.publishedAt)} />
+          <div className={THUMB_CLS}>{post.image && <ResilientImage src={post.image} className={IMG_CLS} />}</div>
+          <TileCaption label="Writing" title={post.title} meta={formatDate(post.publishedAt)} />
         </Link>
       ) : (
         <NavTile to="/blog" title="Writing →" hint="latest posts" icon="blog" />
@@ -386,9 +381,8 @@ function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto |
         <Link to="/gallery" prefetch="intent" className="group block" aria-label="Gallery — latest photo">
           <div className={THUMB_CLS}>
             <ResilientImage src={photo.thumb} alt={photo.alt || 'Latest photo from the gallery'} className={IMG_CLS} />
-            <span className={TAG_CLS}>Photo</span>
           </div>
-          <TileCaption title="Gallery" meta={formatDate(photo.createdAt)} />
+          <TileCaption label="Photo" title="Gallery" meta={formatDate(photo.createdAt)} />
         </Link>
       ) : (
         <NavTile to="/gallery" title="Gallery →" hint="photos & moments" icon="gallery" />
