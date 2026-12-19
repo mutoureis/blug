@@ -18,6 +18,8 @@ import {useRef} from 'react'
 import {Link as ExternalLink} from '../components/link'
 import {BskyEmbed} from '../components/bsky-embed'
 import {Comments} from '../components/comments'
+import {TopRow} from '../components/top-row'
+import {estimateReadingMinutes, formatDate} from '../lib/post-utils.js'
 
 function extractPostSeo(post: LeafletDocument, did?: string) {
   let postText = ''
@@ -121,33 +123,23 @@ export default function Posts() {
         dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}}
       />
 
-      <Link to="/blog" prefetch="intent" className="inline-block font-mono text-[16px] text-[var(--n-555555)] hover:text-[#4a9eff] transition-colors mb-4">
+      <Link to="/blog" prefetch="intent" className="inline-block font-mono text-[13px] tracking-[0.14em] uppercase text-[var(--n-8b8b93)] hover:text-[#4a9eff] transition-colors mb-8">
         ← Writing
       </Link>
 
-      <h1 className="font-display text-[34px] sm:text-[40px] text-[var(--n-f0f0f0)] leading-tight tracking-[-0.02em] mb-2">
+      <h1 className="font-display text-[38px] sm:text-[46px] text-[var(--n-f0f0f0)] leading-[1.08] tracking-[-0.04em] mb-0">
         {post.title}
       </h1>
 
-      <div className="flex items-center gap-2 text-[14px] text-[var(--n-8b8b93)] mb-4">
-        <span>{profile.displayName}</span>
-        <span className="text-[var(--n-333333)]">·</span>
+      <p className="meta mt-[18px] mb-9">
         <time dateTime={publishedDate.toISOString()}>
-          {publishedDate.toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'})}
+          {formatDate(publishedDate)}
         </time>
-      </div>
+        {` · ${estimateReadingMinutes(post)} min`}
+        {post.tags && post.tags.length > 0 && ` · ${post.tags.join(' · ')}`}
+      </p>
 
-      {post.tags && post.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-6">
-          {post.tags.map(tag => (
-            <span key={tag} className="text-[12px] text-[var(--n-8b8b93)] border border-[var(--n-1e1e1e)] px-2.5 py-0.5 rounded-full">
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="post-body flex flex-col gap-5" ref={bodyRef}>
+      <div className="post-body flex flex-col gap-[1.3em]" ref={bodyRef}>
         {post.content.pages.map((page, idx) => (
           <div className="flex flex-col gap-5" key={idx}>
             {page.blocks.map((block, i) => (
@@ -159,9 +151,11 @@ export default function Posts() {
       </div>
 
       {/* Kolom komentar sendiri (Redis) — tanpa akun, dengan notifikasi email balasan */}
-      <div className="mt-12 pt-8 border-t border-[var(--n-1e1e1e)]">
+      <div className="mt-14 pt-8 border-t border-[var(--n-1e1e1e)]">
         <Comments postId={rkey} postTitle={post.title} />
       </div>
+
+      <TopRow />
 
     </div>
   )
@@ -186,12 +180,12 @@ function Block({block, did}: {block: LeafletBlock; did: string}) {
 
 function Header({block}: {block: LeafletHeaderBlock}) {
   const sizes: Record<number, string> = {
-    1: 'font-display text-[38px] md:text-[38px] text-[var(--n-f0f0f0)] pt-6 mt-2 leading-tight',
-    2: 'font-display text-[23px] md:text-[38px] text-[var(--n-f0f0f0)] pt-5 mt-2 leading-tight',
-    3: 'font-display text-[23px] md:text-[23px] text-[var(--n-e0e0e0)] pt-4 leading-tight',
-    4: 'font-display text-[18px] md:text-[23px] text-[var(--n-e0e0e0)] pt-4 leading-tight',
-    5: 'font-display text-[16px] text-[var(--n-e0e0e0)] pt-3 leading-tight',
-    6: 'font-mono uppercase tracking-wider text-[16px] text-[var(--n-555555)] pt-3',
+    1: 'font-display text-[34px] text-[var(--n-f0f0f0)] pt-8 leading-[1.15]',
+    2: 'font-display text-[28px] text-[var(--n-f0f0f0)] pt-7 leading-[1.2]',
+    3: 'font-display text-[22px] text-[var(--n-f0f0f0)] pt-6 leading-[1.25]',
+    4: 'font-display text-[19px] text-[var(--n-f0f0f0)] pt-5 leading-[1.3]',
+    5: 'font-display text-[17px] text-[var(--n-f0f0f0)] pt-4 leading-[1.3]',
+    6: 'font-mono uppercase tracking-[0.14em] text-[13px] text-[var(--n-8b8b93)] pt-4',
   }
   const level = block.level ?? 3
   const Tag = (['h1','h2','h3','h4','h5','h6'] as const)[level - 1]
@@ -230,9 +224,9 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
         case 'pub.leaflet.richtext.facet#italic': element = <em key={`i-${i}`}>{element}</em>; break
         case 'pub.leaflet.richtext.facet#strikethrough': element = <s key={`s-${i}`}>{element}</s>; break
         case 'pub.leaflet.richtext.facet#link':
-          element = <ExternalLink key={`l-${i}`} href={feature.uri} className="text-[#4a9eff] hover:text-[#7c6ff7] underline underline-offset-2">{element}</ExternalLink>; break
+          element = <ExternalLink key={`l-${i}`} href={feature.uri} className="text-[var(--n-f0f0f0)] underline decoration-[#4a9eff] decoration-1 underline-offset-4 hover:text-[#4a9eff] transition-colors">{element}</ExternalLink>; break
         case 'pub.leaflet.richtext.facet#code':
-          element = <code className="bg-[var(--n-1a1a1a)] text-[#4a9eff] px-1.5 py-0.5 rounded text-[0.85em] font-mono border border-[var(--n-2a2a2a)]">{element}</code>
+          element = <code className="bg-[var(--n-111111)] text-[var(--n-f0f0f0)] px-1.5 py-0.5 rounded text-[0.85em] font-mono">{element}</code>
       }
     }
     segments.push(<span key={i}>{element}</span>)
@@ -244,7 +238,7 @@ function renderRichText(text: string, facets?: LeafletFacet[]): React.ReactNode 
 
 function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
   return (
-    <blockquote className="border-l-[1.5px] border-[#4a9eff] pl-4 my-2 italic font-sans text-[18px] text-[var(--n-777777)] leading-relaxed">
+    <blockquote className="border-l-2 border-[#4a9eff] pl-[18px] my-2 font-sans text-[20px] text-[var(--n-8b8b93)] leading-[1.6]">
       {renderRichText(block.plaintext, block.facets)}
     </blockquote>
   )
@@ -253,7 +247,7 @@ function BlockQuote({block}: {block: LeafletBlockquoteBlock}) {
 
 function BulletList({block, did}: {block: LeafletUnorderedListBlock; did: string}) {
   return (
-    <ul className="list-disc pl-6 space-y-1.5 text-[18px] text-[var(--n-d4d4d8)]">
+    <ul className="list-disc pl-6 space-y-2 text-[18px] text-[var(--n-d4d4d8)] marker:text-[var(--n-666666)]">
       {block.children.content.map((child, idx) => {
         if (child.$type === 'pub.leaflet.blocks.text') {
           return <li key={idx}>{renderRichText(child.plaintext, child.facets)}</li>
@@ -276,27 +270,23 @@ function BulletList({block, did}: {block: LeafletUnorderedListBlock; did: string
 
 function Code({block}: {block: LeafletCodeBlock}) {
   return (
-    <pre className="bg-[var(--n-111111)] text-[var(--n-b0b0b0)] py-4 px-5 rounded-md overflow-x-auto my-2 font-mono text-[18px] leading-relaxed border border-[var(--n-1e1e1e)]">
+    <pre className="bg-[var(--n-111111)] text-[var(--n-d4d4d8)] py-4 px-5 rounded-lg overflow-x-auto my-2 font-mono text-[14px] leading-[1.6] border border-[var(--n-1e1e1e)]">
       {block.plaintext}
     </pre>
   )
 }
 
 function HorizontalRule() {
-  return (
-    <div className="flex justify-center my-6 text-[var(--n-333333)] select-none font-mono text-xs tracking-widest">
-      <span>· · ·</span>
-    </div>
-  )
+  return <hr className="my-6 border-0 border-t border-[var(--n-1e1e1e)]" />
 }
 
 function Image({block, did}: {block: LeafletImageBlock; did: string}) {
   const cdnUrl = `https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${block.image.ref.$link}@jpeg`
   return (
     <figure className="my-2">
-      <img src={cdnUrl} alt={block.alt} className="block mx-auto max-w-full max-h-[70vh] w-auto h-auto rounded-[14px] border border-[var(--n-1e1e1e)]" />
+      <img src={cdnUrl} alt={block.alt} className="block mx-auto max-w-full max-h-[70vh] w-auto h-auto rounded-lg" />
       {block.alt && (
-        <figcaption className="text-center text-[13px] text-[var(--n-8b8b93)] mt-2">
+        <figcaption className="meta mt-2.5 text-center">
           {block.alt}
         </figcaption>
       )}

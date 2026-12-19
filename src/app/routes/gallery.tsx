@@ -3,6 +3,7 @@ import {json} from '@remix-run/node'
 import {useState, useEffect, useCallback, useRef} from 'react'
 import {getCachedGallery, setCachedGallery} from '../../redis/redis.js'
 import {formatDate} from '../lib/post-utils.js'
+import {TopRow} from '../components/top-row'
 import {fetchZeensPhotos} from '../lib/zeens.server.js'
 import type {ImageItem, PhotoPost} from '../lib/zeens.server.js'
 
@@ -288,7 +289,7 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
       role="button"
       tabIndex={0}
       aria-label="Open photo"
-      className="relative mb-3 lg:mb-4 break-inside-avoid overflow-hidden rounded-xl cursor-zoom-in bg-[var(--n-111111)] transition-transform duration-150 active:scale-[0.97] lg:hover:brightness-110"
+      className="group relative mb-3 lg:mb-4 break-inside-avoid overflow-hidden rounded-md cursor-zoom-in bg-[var(--n-111111)]"
       onClick={e => { e.preventDefault(); onClick() }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}>
       {/* Shimmer placeholder shown until the actual thumbnail finishes loading */}
@@ -305,7 +306,7 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
         loading={eager ? 'eager' : 'lazy'}
         onLoad={() => setLoaded(true)}
         style={{aspectRatio: `${cover.width} / ${cover.height}`, opacity: loaded ? 1 : 0}}
-        className="block w-full h-auto transition-opacity duration-300"
+        className="block w-full h-auto grayscale brightness-[.7] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-100 group-active:grayscale-0 group-active:brightness-100"
       />
       {post.images.length > 1 && (
         <div className="absolute top-2 right-2 flex items-center gap-1 bg-black/60 rounded-full px-2 py-0.5 backdrop-blur-sm">
@@ -341,7 +342,7 @@ export default function Gallery() {
   }, [hasMore, visibleCount])
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-5 pt-3 pb-8 min-w-0">
+    <div className="mx-auto w-full max-w-[1080px] px-5 pt-3 pb-0 min-w-0 flex-1 flex flex-col">
         {lightboxPost && (
           <Lightbox
             images={lightboxPost.images}
@@ -366,6 +367,8 @@ export default function Gallery() {
             {hasMore && <div ref={sentinelRef} className="h-12" aria-hidden="true" />}
           </>
         )}
+
+        <TopRow />
     </div>
   )
 }

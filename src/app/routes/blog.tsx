@@ -4,6 +4,7 @@ import {getDid} from '../../atproto/getDid.js'
 import {Link, useLoaderData} from '@remix-run/react'
 import {useMemo, useState, useEffect} from 'react'
 import {LeafletDocument} from 'src/types'
+import {TopRow} from '../components/top-row'
 import {estimateReadingMinutes, formatDate} from '../lib/post-utils.js'
 
 type SlimPost = {
@@ -76,8 +77,8 @@ export default function Blog() {
           title: String(p.title),
           date: new Date(p.publishedAt),
           tags: p.tags ?? [],
-          image: p.image,
           excerpt: p.description,
+          minutes: p.readingMinutes,
         }))
         .sort((a, b) => b.date.getTime() - a.date.getTime()),
     [posts],
@@ -94,45 +95,58 @@ export default function Blog() {
     <div className="narrow">
       <h1 className="pg">Writing<span className="text-[#4a9eff]">.</span></h1>
       <p className="sub">Just writing random stuff here.</p>
+
       <input
         type="search"
         value={query}
         onChange={e => setQuery(e.target.value)}
         placeholder="Search writing…"
         aria-label="Search writing"
-        className="box w-full mb-3 outline-none focus:border-[#4a9eff]"
+        className="w-full mb-4 bg-transparent border-0 border-b border-[var(--n-1e1e1e)] pb-2 text-[16px] text-[var(--n-f0f0f0)] placeholder:text-[var(--n-666666)] outline-none focus:border-[#4a9eff] transition-colors"
       />
+
       {allTags.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-4" aria-label="Filter by tag">
+        <div className="flex gap-5 overflow-x-auto mb-2 font-mono text-[12px] tracking-[0.16em] uppercase" aria-label="Filter by tag" data-no-swipe>
           {['', ...allTags].map(t => (
             <button
               key={t || 'all'}
               type="button"
               onClick={() => setTag(t)}
               aria-pressed={tag === t}
-              className={`rounded-full border px-3 py-1 text-[13px] ${tag === t ? 'border-[#4a9eff] text-[#4a9eff]' : 'border-[var(--n-1e1e1e)] text-[var(--n-8b8b93)]'}`}>
+              className={`shrink-0 whitespace-nowrap py-1.5 border-b transition-colors ${
+                tag === t ? 'border-[#4a9eff] text-[var(--n-f0f0f0)]' : 'border-transparent text-[var(--n-666666)]'
+              }`}>
               {t || 'All'}
             </button>
           ))}
         </div>
       )}
-      <div className="grid gap-3">
-        {filtered.map((entry, i) => (
-          <Link key={entry.key} to={entry.href} prefetch="intent" className="box relative overflow-hidden min-h-[96px]">
-            {entry.image && (
-              <>
-                <img src={entry.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover grayscale opacity-30" />
-                <span className="absolute inset-0 bg-gradient-to-r from-[var(--n-111111)] via-[rgba(var(--paper),0.6)] to-transparent" />
-              </>
-            )}
-            <h3 className="relative font-display text-[19px] leading-snug">{entry.title}</h3>
-            <p className="relative text-[13px] text-[var(--n-8b8b93)]">
-              {i === 0 && !q && !tag ? 'Latest · ' : ''}{formatDate(entry.date)}
-            </p>
-          </Link>
-        ))}
+
+      <div>
+        {filtered.map((entry, i) => {
+          const year = Number(formatDate(entry.date, {year: 'numeric'}))
+          const showYear = i === 0 || year !== Number(formatDate(filtered[i - 1].date, {year: 'numeric'}))
+          return (
+            <div key={entry.key}>
+              {showYear && (
+                <div className="font-display text-[52px] leading-none text-[var(--n-666666)] opacity-70 pt-7 pb-1.5">{year}</div>
+              )}
+              <Link to={entry.href} prefetch="intent" className="group block border-b border-[var(--n-1e1e1e)] pt-[18px] pb-5 transition-[padding] duration-300 hover:pl-1.5">
+                <h3 className="font-display text-[28px] leading-[1.15] text-[var(--n-f0f0f0)] transition-colors group-hover:text-[#4a9eff]">
+                  {entry.title}
+                </h3>
+                <p className="meta mt-3">
+                  {formatDate(entry.date, {month: 'short', day: 'numeric'})}
+                  {entry.minutes ? ` · ${entry.minutes} min` : ''}
+                </p>
+              </Link>
+            </div>
+          )
+        })}
         {filtered.length === 0 && <p className="sub">Nothing here yet.</p>}
       </div>
+
+      <TopRow />
     </div>
   )
 }
