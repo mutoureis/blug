@@ -15,8 +15,8 @@ import type {CSSProperties} from 'react'
 
 type State = 'loading' | 'ok' | 'retry' | 'failed'
 
-const MAX_RETRIES = 3
-const BASE_DELAY_MS = 600
+const MAX_RETRIES = 4
+const BASE_DELAY_MS = 400
 
 const FALLBACK_BG: CSSProperties = {
   background:
@@ -28,11 +28,17 @@ export function ResilientImage({
   alt = '',
   className = '',
   style,
+  fallbackSrc,
+  priority = false,
 }: {
   src: string
   alt?: string
   className?: string
   style?: CSSProperties
+  /** Alamat cadangan: dipakai bergantian dengan `src` pada percobaan ulang (percobaan ganjil). */
+  fallbackSrc?: string | null
+  /** Gambar di atas layar: dimuat lebih dulu oleh browser. */
+  priority?: boolean
 }) {
   const [state, setState] = useState<State>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -86,6 +92,8 @@ export function ResilientImage({
   }, [])
 
   const shimmer = state === 'loading' || state === 'retry'
+  // Percobaan ulang bergantian antara sumber utama dan cadangan, jadi satu CDN yang lagi bermasalah tidak membuat gambar hilang.
+  const currentSrc = attempt % 2 === 1 && fallbackSrc ? fallbackSrc : src
 
   return (
     <>
@@ -99,13 +107,15 @@ export function ResilientImage({
           // key berganti tiap percobaan supaya browser benar-benar memuat ulang elemennya
           key={attempt}
           ref={imgRef}
-          src={src}
+          src={currentSrc}
           alt={alt}
           decoding="async"
+          loading="eager"
+          {...(priority ? ({fetchpriority: 'high'} as object) : {})}
           onLoad={() => setState('ok')}
           onError={fail}
-          className={`${className} ${state === 'retry' ? 'opacity-0' : ''}`}
-          style={style}
+          className={className}
+          style={state === 'retry' ? {...style, opacity: 0} : style}
         />
       )}
     </>
