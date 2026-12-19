@@ -75,51 +75,49 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
       href={ytMusicSearchUrl(spotify)}
       target="_blank"
       rel="noopener noreferrer"
-      className={`flex items-center gap-3 rounded-xl border bg-[var(--n-111111)] p-3 transition-colors hover:bg-[var(--n-161616)] ${
-        live ? 'border-[#4a9eff]/35' : 'border-[var(--n-1c1c1c)]'
-      } ${className}`}>
+      className={`group flex items-center gap-3.5 py-3.5 border-y border-[var(--n-1c1c1c)] transition-opacity active:opacity-60 ${className}`}>
       {spotify.album_art_url ? (
         <img
           src={spotify.album_art_url}
           alt=""
-          className={`w-14 h-14 rounded-lg shrink-0 object-cover ${live ? 'art-glow' : 'opacity-80'}`}
+          className={`w-11 h-11 rounded-md shrink-0 object-cover ${live ? '' : 'opacity-80 saturate-[.7]'}`}
         />
       ) : (
         <div
-          className="w-14 h-14 rounded-lg shrink-0 flex items-center justify-center text-lg bg-[var(--n-1a1a1a)] border border-[var(--n-262626)]"
+          className="w-11 h-11 rounded-md shrink-0 flex items-center justify-center text-base bg-[var(--n-1a1a1a)]"
           aria-hidden="true">
           🎵
         </div>
       )}
       <div className="min-w-0 flex-1">
         <div
-          className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] uppercase mb-0.5 ${
+          className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] uppercase mb-1 ${
             live ? 'text-[#4a9eff]' : 'text-[var(--n-8b8b93)]'
           }`}>
-          {live && <EqBars live />}
+          <span className={live ? '' : 'opacity-50'}>
+            <EqBars live={live} />
+          </span>
           {mode === 'paused' && <span aria-hidden="true">❚❚</span>}
           <span className="truncate">{label}</span>
         </div>
-        <div className={`font-mono text-sm truncate ${live ? 'text-[var(--n-f0f0f0)]' : 'text-[var(--n-d4d4da)]'}`}>
+        <div className="font-mono text-[15px] truncate text-[var(--n-f0f0f0)]">
           {spotify.song}
+          <span className="text-[var(--n-8b8b93)]"> — {spotify.artist}</span>
         </div>
-        <div className="font-mono text-xs text-[var(--n-999999)] truncate">by {spotify.artist}</div>
-        <div className={`font-mono text-xs text-[var(--n-666666)] truncate ${hasBar ? 'mb-1.5' : ''}`}>on {spotify.album}</div>
         {hasBar && (
-          <>
-            <div className="h-1 rounded-full bg-[var(--n-242424)] overflow-hidden">
-              <div
-                className={`h-full transition-[width] ${mode === 'playing' ? 'bg-[#4a9eff]' : 'bg-[var(--n-6b6b73)]'}`}
-                style={{width: `${progress}%`}}
-              />
-            </div>
-            <div className="flex justify-between font-mono text-[10px] text-[var(--n-666666)] mt-1">
-              <span>{format(elapsed)}</span>
-              <span>{format(total)}</span>
-            </div>
-          </>
+          <div className="h-px mt-2 bg-[var(--n-242424)]">
+            <div
+              className={`h-full transition-[width] ${mode === 'playing' ? 'bg-[#4a9eff]' : 'bg-[var(--n-6b6b73)]'}`}
+              style={{width: `${progress}%`}}
+            />
+          </div>
         )}
       </div>
+      <span
+        className="text-[16px] text-[var(--n-8b8b93)] transition-transform group-hover:translate-x-[3px] group-hover:text-[var(--n-f0f0f0)]"
+        aria-hidden="true">
+        ↗
+      </span>
     </a>
   )
 }
