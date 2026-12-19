@@ -75,34 +75,26 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
       href={ytMusicSearchUrl(spotify)}
       target="_blank"
       rel="noopener noreferrer"
-      className={`group flex items-center gap-3.5 py-3.5 border-y border-[var(--n-1c1c1c)] transition-opacity active:opacity-60 ${className}`}>
-      {spotify.album_art_url ? (
+      className={`group flex items-center gap-3 transition-opacity active:opacity-60 ${className}`}>
+      {spotify.album_art_url && (
         <img
           src={spotify.album_art_url}
           alt=""
-          className={`w-11 h-11 rounded-md shrink-0 object-cover ${live ? '' : 'opacity-80 saturate-[.7]'}`}
+          className={`w-9 h-9 rounded shrink-0 object-cover ${live ? '' : 'opacity-70 saturate-50'}`}
         />
-      ) : (
-        <div
-          className="w-11 h-11 rounded-md shrink-0 flex items-center justify-center text-base bg-[var(--n-1a1a1a)]"
-          aria-hidden="true">
-          🎵
-        </div>
       )}
       <div className="min-w-0 flex-1">
         <div
-          className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] uppercase mb-1 ${
-            live ? 'text-[#4a9eff]' : 'text-[var(--n-8b8b93)]'
+          className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] uppercase mb-0.5 ${
+            live ? 'text-[#4a9eff]' : 'text-[var(--n-666666)]'
           }`}>
-          <span className={live ? '' : 'opacity-50'}>
-            <EqBars live={live} />
-          </span>
+          {live && <EqBars live />}
           {mode === 'paused' && <span aria-hidden="true">❚❚</span>}
           <span className="truncate">{label}</span>
         </div>
-        <div className="font-mono text-[15px] truncate text-[var(--n-f0f0f0)]">
+        <div className="font-mono text-[14px] truncate text-[var(--n-d4d4da)] transition-colors group-hover:text-[var(--n-f0f0f0)]">
           {spotify.song}
-          <span className="text-[var(--n-8b8b93)]"> — {spotify.artist}</span>
+          <span className="text-[var(--n-666666)]"> — {spotify.artist}</span>
         </div>
         {hasBar && (
           <div className="h-px mt-2 bg-[var(--n-242424)]">
@@ -113,11 +105,6 @@ export function SpotifyCard({spotify, className = ''}: {spotify: NowPlayingTrack
           </div>
         )}
       </div>
-      <span
-        className="text-[16px] text-[var(--n-8b8b93)] transition-transform group-hover:translate-x-[3px] group-hover:text-[var(--n-f0f0f0)]"
-        aria-hidden="true">
-        ↗
-      </span>
     </a>
   )
 }
