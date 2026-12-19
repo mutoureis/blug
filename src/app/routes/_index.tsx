@@ -28,21 +28,20 @@ export const headers = () => ({
   Link: '<https://wsrv.nl>; rel=preconnect, <https://cdn.bsky.app>; rel=preconnect',
 })
 
-type LatestPost = {rkey: string; title: string; publishedAt: string; image: string | null}
+type LatestPost = {rkey: string; title: string; publishedAt: string; image: string | null; imageFallback?: string | null}
 type LatestPhoto = {thumb: string; alt: string; createdAt: string}
 
 // Gambar pertama di dalam sebuah tulisan: cover kalau ada, kalau tidak blok gambar pertama
-// (termasuk yang ada di dalam daftar). Pakai CDN Bluesky versi thumbnail supaya ringan.
-function findPostImage(post: LeafletDocument): string | null {
-  const cdn = (cid: string) => `https://cdn.bsky.app/img/feed_thumbnail/plain/${getDid()}/${cid}@jpeg`
+// (termasuk yang ada di dalam daftar). Mengembalikan CID-nya; alamat gambar dibuat di fetchLatestPost.
+function findPostImageCid(post: LeafletDocument): string | null {
   const cover = post.coverImage?.ref?.$link
-  if (cover) return cdn(cover)
+  if (cover) return cover
   for (const page of post.content?.pages ?? []) {
     for (const {block} of page.blocks) {
-      if (block.$type === 'pub.leaflet.blocks.image' && block.image?.ref?.$link) return cdn(block.image.ref.$link)
+      if (block.$type === 'pub.leaflet.blocks.image' && block.image?.ref?.$link) return block.image.ref.$link
       if (block.$type === 'pub.leaflet.blocks.list') {
         for (const child of block.children.content) {
-          if (child.$type === 'pub.leaflet.blocks.image' && child.image?.ref?.$link) return cdn(child.image.ref.$link)
+          if (child.$type === 'pub.leaflet.blocks.image' && child.image?.ref?.$link) return child.image.ref.$link
         }
       }
     }
@@ -82,7 +81,17 @@ async function fetchLatestPost(): Promise<LatestPost | null> {
     const posts = await getPosts(undefined)
     const [first] = [...posts].sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
     if (!first) return null
-    return {rkey: first.rkey, title: String(first.title), publishedAt: first.publishedAt, image: findPostImage(first)}
+    const cid = findPostImageCid(first)
+    // Utama: thumbnail kecil (webp 560px) lewat wsrv, sama seperti foto Gallery yang terbukti cepat.
+    // Cadangan: thumbnail CDN Bluesky. Keduanya dicoba bergantian oleh ResilientImage kalau salah satu gagal.
+    const blob = cid ? `https://bsky.social/xrpc/com.atproto.sync.getBlob?did=${getDid()}&cid=${cid}` : null
+    return {
+      rkey: first.rkey,
+      title: String(first.title),
+      publishedAt: first.publishedAt,
+      image: blob ? wsrv(blob, 560, 60) : null,
+      imageFallback: cid ? `https://cdn.bsky.app/img/feed_thumbnail/plain/${getDid()}/${cid}@jpeg` : null,
+    }
   } catch (err) {
     console.error('Home latest post error:', err)
     return null
@@ -352,8 +361,9 @@ function activityVerb(type: number): string {
 /* ── Kartu tulisan terbaru + foto terbaru (HP) ── */
 
 const THUMB_CLS = 'relative block aspect-square rounded-lg bg-[var(--n-111111)] overflow-hidden'
+// Hitam-putih samar; berwarna penuh saat disentuh/di-hover. Pakai filter (bukan opacity) supaya tidak bentrok dengan animasi muat ulang.
 const IMG_CLS =
-  'absolute inset-0 w-full h-full object-cover opacity-80 grayscale-[.6] transition duration-500 ease-out group-hover:opacity-100 group-hover:grayscale-0 group-active:opacity-100 group-active:grayscale-0'
+  'absolute inset-0 w-full h-full object-cover grayscale brightness-[.7] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-100 group-active:grayscale-0 group-active:brightness-100'
 
 function TileCaption({label, title, meta}: {label: string; title: string; meta: string}) {
   return (
@@ -370,7 +380,7 @@ function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto |
     <div className="grid grid-cols-2 gap-4 lg:gap-6 mb-8 lg:mb-14">
       {post ? (
         <Link to={`/posts/${post.rkey}`} prefetch="intent" className="group block">
-          <div className={THUMB_CLS}>{post.image && <ResilientImage src={post.image} className={IMG_CLS} />}</div>
+          <div className={THUMB_CLS}>{post.image && <ResilientImage src={post.image} fallbackSrc={post.imageFallback} priority className={IMG_CLS} />}</div>
           <TileCaption label="Writing" title={post.title} meta={formatDate(post.publishedAt)} />
         </Link>
       ) : (
@@ -380,7 +390,7 @@ function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto |
       {photo ? (
         <Link to="/gallery" prefetch="intent" className="group block" aria-label="Gallery — latest photo">
           <div className={THUMB_CLS}>
-            <ResilientImage src={photo.thumb} alt={photo.alt || 'Latest photo from the gallery'} className={IMG_CLS} />
+            <ResilientImage src={photo.thumb} alt={photo.alt || 'Latest photo from the gallery'} priority className={IMG_CLS} />
           </div>
           <TileCaption label="Photo" title="Gallery" meta={formatDate(photo.createdAt)} />
         </Link>
