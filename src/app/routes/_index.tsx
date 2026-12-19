@@ -192,7 +192,7 @@ export default function About() {
 
         <Hero initial={presence as unknown as LanyardData | null} />
 
-        <p className="font-sans text-[15px] sm:text-[16px] text-[var(--n-c9c9cf)] leading-[1.75] max-w-[540px] lg:max-w-none mb-6 lg:mb-8">
+        <p className="font-sans text-[16px] sm:text-[17px] text-[var(--n-8b8b93)] leading-[1.75] max-w-[540px] lg:max-w-none mb-8 lg:mb-10">
           A vagabond, forever teacher and student. A coffee addict who loves to ramble about coffee,
           manga, anime, movies, books, JRPGs, philosophy, and psychology.
         </p>
@@ -256,8 +256,8 @@ function Hero({initial}: {initial: LanyardData | null}) {
   const otherActivities = (data?.activities ?? []).filter(a => a.type !== 4 && a.type !== 2 && !/spotify|youtube music|yt music/i.test(a.name))
   const hasExtras = Boolean(customStatus?.state || customStatus?.emoji || otherActivities.length > 0)
 
-  const sizeCls = 'w-[84px] h-[84px] sm:w-[120px] sm:h-[120px] lg:w-[112px] lg:h-[112px]'
-  const ringCls = 'rounded-full ring-2 ring-[#4a9eff]/45 ring-offset-[3px] ring-offset-[var(--n-0a0a0a)]'
+  const sizeCls = 'w-[72px] h-[72px] sm:w-[88px] sm:h-[88px] lg:w-[96px] lg:h-[96px]'
+  const ringCls = 'rounded-full ring-1 ring-[#4a9eff]/60 ring-offset-2 ring-offset-[var(--n-0a0a0a)]'
 
   return (
     <section className="mb-5 lg:mb-6">
@@ -292,7 +292,7 @@ function Hero({initial}: {initial: LanyardData | null}) {
             )}
             {statusMeta && (
               <span
-                className="absolute bottom-0.5 right-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[var(--n-0a0a0a)]"
+                className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border-2 border-[var(--n-0a0a0a)]"
                 style={{background: statusMeta.color}}
                 title={statusMeta.label}
               />
@@ -301,15 +301,9 @@ function Hero({initial}: {initial: LanyardData | null}) {
         )}
 
         <div className="min-w-0">
-          <h1 className="font-display text-[52px]  leading-none text-[var(--n-f0f0f0)] tracking-[-0.045em]">
+          <h1 className="font-display text-[44px] sm:text-[52px] leading-none text-[var(--n-f0f0f0)] tracking-[-0.045em]">
             Mutho<span className="text-[#4a9eff]">.</span>
           </h1>
-          {statusMeta && (
-            <p className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-2 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{background: statusMeta.color}} />
-              {statusMeta.label} on Discord
-            </p>
-          )}
         </div>
       </div>
 
@@ -354,63 +348,47 @@ function activityVerb(type: number): string {
 
 /* ── Kartu tulisan terbaru + foto terbaru (HP) ── */
 
-// Gambar di kartu diredupkan (filter + lapisan gelap, makin gelap ke bawah) supaya teks putih selalu terbaca,
-// bahkan di atas gambar yang sangat terang (mis. panel manga putih).
-const IMG_DIM = {filter: 'brightness(0.72) saturate(0.9)'}
-const DIM_OVERLAY = {background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.62) 50%, rgba(0,0,0,0.48) 100%)'}
-const TEXT_SHADOW = {textShadow: '0 1px 8px rgba(0,0,0,0.65)'}
+const THUMB_CLS =
+  'relative block aspect-[4/5] rounded-[10px] border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] overflow-hidden'
+const IMG_CLS =
+  'absolute inset-0 w-full h-full object-cover grayscale-[.85] brightness-[.8] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-95 group-hover:scale-105 group-active:grayscale-0 group-active:brightness-95'
+const TAG_CLS =
+  'absolute top-2.5 left-2.5 font-mono text-[10px] tracking-[0.14em] uppercase px-2 py-1 rounded-full bg-black/50 backdrop-blur-md text-[#f0f0f0]'
+
+function TileCaption({title, meta}: {title: string; meta: string}) {
+  return (
+    <div className="pt-3">
+      <h3 className="font-display text-[17px] leading-snug text-[var(--n-f0f0f0)] flex justify-between gap-1.5">
+        <span className="line-clamp-2">{title}</span>
+        <b className="font-normal text-[var(--n-8b8b93)] transition group-hover:translate-x-[3px] group-hover:text-[#4a9eff]">→</b>
+      </h3>
+      <p className="font-mono text-[12px] text-[var(--n-8b8b93)] mt-1">{meta}</p>
+    </div>
+  )
+}
 
 function HomeTiles({post, photo}: {post: LatestPost | null; photo: LatestPhoto | null}) {
-  const cardCls = 'relative block h-[168px] lg:h-[210px] rounded-2xl border border-[var(--n-1e1e1e)] bg-[var(--n-111111)] overflow-hidden transition-transform active:scale-[0.98] lg:hover:border-[#2c2c32]'
   return (
-    <div className="grid grid-cols-2 gap-2.5 lg:gap-4 mb-8 lg:mb-14">
+    <div className="grid grid-cols-2 gap-[18px] lg:gap-6 mb-8 lg:mb-14">
       {post ? (
-        post.image ? (
-          // Tulisan terbaru punya gambar -> tampil seperti kartu foto: gambar penuh + judul di atas gradasi
-          <Link to={`/posts/${post.rkey}`} prefetch="intent" className={cardCls}>
-            <ResilientImage src={post.image} className="absolute inset-0 w-full h-full object-cover" style={IMG_DIM} />
-            <div className="absolute inset-0" style={DIM_OVERLAY} aria-hidden="true" />
-            <span
-              className="absolute top-3 left-3.5 lg:top-4 lg:left-5 font-mono text-[10px] lg:text-[11px]  text-[#f0f0f0]"
-              style={{textShadow: '0 1px 6px rgba(0,0,0,0.7)'}}>
-              Latest writing
-            </span>
-            <div className="absolute inset-x-0 bottom-0 p-3.5 lg:p-5">
-              <h3 className="font-display text-[18px] lg:text-[21px] leading-snug text-[#f0f0f0] line-clamp-3" style={TEXT_SHADOW}>{post.title}</h3>
-              <p className="font-mono text-[11px] text-[#d4d4da] mt-1.5" style={TEXT_SHADOW}>{formatDate(post.publishedAt)}</p>
-            </div>
-          </Link>
-        ) : (
-          <Link to={`/posts/${post.rkey}`} prefetch="intent" className={`${cardCls} p-3.5 lg:p-5 flex flex-col justify-between`}>
-            <span className="font-mono text-[10px]  text-[#4a9eff]">Latest writing</span>
-            <div>
-              <h3 className="font-display text-[18px] lg:text-[21px] leading-snug text-[var(--n-f0f0f0)] line-clamp-4">{post.title}</h3>
-              <p className="font-mono text-[11px] text-[var(--n-8b8b93)] mt-2">{formatDate(post.publishedAt)}</p>
-            </div>
-          </Link>
-        )
+        <Link to={`/posts/${post.rkey}`} prefetch="intent" className="group block">
+          <div className={THUMB_CLS}>
+            {post.image && <ResilientImage src={post.image} className={IMG_CLS} />}
+            <span className={TAG_CLS}>Writing</span>
+          </div>
+          <TileCaption title={post.title} meta={formatDate(post.publishedAt)} />
+        </Link>
       ) : (
         <NavTile to="/blog" title="Writing →" hint="latest posts" icon="blog" />
       )}
 
       {photo ? (
-        <Link to="/gallery" prefetch="intent" className={cardCls} aria-label="Gallery — latest photo">
-          <ResilientImage
-            src={photo.thumb}
-            alt={photo.alt || 'Latest photo from the gallery'}
-            className="absolute inset-0 w-full h-full object-cover"
-            style={IMG_DIM}
-          />
-          <div className="absolute inset-0" style={DIM_OVERLAY} aria-hidden="true" />
-          <span
-            className="absolute top-3 left-3.5 lg:top-4 lg:left-5 font-mono text-[10px] lg:text-[11px]  text-[#f0f0f0]"
-            style={{textShadow: '0 1px 6px rgba(0,0,0,0.7)'}}>
-            Latest photo
-          </span>
-          <div className="absolute inset-x-0 bottom-0 p-3.5 lg:p-5">
-            <div className="font-mono text-[14px] lg:text-[16px] text-[#f0f0f0]" style={TEXT_SHADOW}>Gallery →</div>
-            <div className="font-mono text-[11px] text-[#d4d4da] mt-0.5" style={TEXT_SHADOW}>{formatDate(photo.createdAt)}</div>
+        <Link to="/gallery" prefetch="intent" className="group block" aria-label="Gallery — latest photo">
+          <div className={THUMB_CLS}>
+            <ResilientImage src={photo.thumb} alt={photo.alt || 'Latest photo from the gallery'} className={IMG_CLS} />
+            <span className={TAG_CLS}>Photo</span>
           </div>
+          <TileCaption title="Gallery" meta={formatDate(photo.createdAt)} />
         </Link>
       ) : (
         <NavTile to="/gallery" title="Gallery →" hint="photos & moments" icon="gallery" />
