@@ -64,6 +64,9 @@ function Lightbox({images, initialIndex, onClose, dateLabel}: {images: ImageItem
     const prevTransition = main?.style.transition ?? ''
     if (main) { main.style.transform = 'none'; main.style.transition = 'none' }
 
+    // Tambahin 1 history entry pas lightbox dibuka. Jadi kalau user pencet tombol back
+    // (browser atau hardware back di HP), yang kejadian cuma nutup foto ini — bukan
+    // pindah/keluar dari halaman gallery-nya.
     window.history.pushState({lightbox: true}, '')
     const handlePopState = () => {
       closedByPopState.current = true
@@ -76,6 +79,9 @@ function Lightbox({images, initialIndex, onClose, dateLabel}: {images: ImageItem
       document.body.removeChild(div)
       document.body.style.overflow = ''
       if (main) { main.style.transform = prevTransform; main.style.transition = prevTransition }
+      // Kalau ditutupnya bukan lewat tombol back (misal klik background / tekan Escape),
+      // history entry yang tadi kita tambahin masih nyangkut — bersihin biar tombol back
+      // nggak perlu dipencet dua kali buat baru beneran ninggalin halaman gallery.
       if (!closedByPopState.current) window.history.back()
     }
   }, [])
@@ -121,7 +127,7 @@ function Lightbox({images, initialIndex, onClose, dateLabel}: {images: ImageItem
     return () => window.removeEventListener('keydown', fn)
   }, [onClose, prev, next])
 
-  return null
+  return null // render dilakukan via vanilla DOM
 }
 
 function escapeHtml(s: string) {
@@ -133,6 +139,11 @@ function escapeHtml(s: string) {
     .replace(/'/g, '&#39;')
 }
 
+// Panah harus nempel di tepi foto ASLI, bukan tepi kotak #lb-imgwrap (yang lebar tetapnya
+// 1240px). Karena foto pakai object-fit:contain, lebar foto yang kebentuk di layar tergantung
+// aspect ratio-nya sendiri (potret vs lanskap) dibanding aspect ratio wrap-nya. Jadi kita hitung
+// manual pakai rumus contain, lalu posisikan panah persis di tepi hasil hitungan itu, digeser
+// dikit (translateX -50%) biar separuh badan panahnya "nangkring" di atas tepi foto.
 function computeEdgeX(wrapW: number, wrapH: number, imgW: number, imgH: number) {
   const arImg = imgW / imgH
   const arWrap = wrapW / wrapH
@@ -166,6 +177,8 @@ function renderLightboxContent(
   onTouchEnd: (e: TouchEvent) => void,
   dateLabel?: string,
 ) {
+  // Thumbnail strip cuma masuk akal buat navigasi cepat kalau jumlahnya dikit — begitu udah
+  // lintas banyak post, tampilin strip buat sebagian kecil di sekitar foto yang lagi dibuka aja.
   const THUMB_WINDOW = 9
   const showAllThumbs = images.length > 1 && images.length <= 40
   const windowStart = Math.max(0, Math.min(index - Math.floor(THUMB_WINDOW / 2), images.length - THUMB_WINDOW))
@@ -240,6 +253,7 @@ function renderLightboxContent(
     </div>
   `
 
+  // Event listeners
   div.querySelector('#lb-prev')?.addEventListener('click', e => { e.stopPropagation(); prev() })
   div.querySelector('#lb-next')?.addEventListener('click', e => { e.stopPropagation(); next() })
   div.querySelectorAll('[data-thumb]').forEach(thumb => {
@@ -250,19 +264,32 @@ function renderLightboxContent(
     })
   })
 
+  // Background click = close
   div.addEventListener('click', onClose, {once: true})
+
+  // Touch events
   div.addEventListener('touchstart', (e) => { e.stopPropagation(); onTouchStart(e as TouchEvent) }, {passive: true})
   div.addEventListener('touchmove', (e) => { e.stopPropagation() }, {passive: false})
   div.addEventListener('touchend', (e) => { e.stopPropagation(); onTouchEnd(e as TouchEvent) }, {passive: true})
 
+  // Jaga thumbnail yang lagi aktif tetap keliatan di dalam strip yang bisa di-scroll
   const activeThumb = div.querySelector(`[data-thumb="${index}"]`) as HTMLElement | null
   activeThumb?.scrollIntoView({block: 'nearest', inline: 'center'})
 
+  // Posisikan panah di tepi foto asli. Kita punya width/height dari metadata (aspect ratio),
+  // jadi bisa langsung dihitung tanpa nunggu <img> selesai load (nggak ada kedipan posisi).
   if (images.length > 1) positionArrows(div, images[index])
 }
 
 function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; onClick: () => void}) {
   const cover = post.images[0]
+  const [loaded, setLoaded] = useState(false)
+  // Gambar bisa saja selesai dimuat sebelum React aktif; event onLoad-nya sudah lewat, jadi cek manual.
+  const imgRef = useRef<HTMLImageElement | null>(null)
+  useEffect(() => {
+    const el = imgRef.current
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true)
+  }, [])
   return (
     <div
       role="button"
@@ -271,22 +298,25 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
       className="group relative mb-3 lg:mb-4 break-inside-avoid overflow-hidden rounded-md cursor-zoom-in bg-[var(--n-111111)]"
       onClick={e => { e.preventDefault(); onClick() }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}>
-      {/* Skeleton di belakang foto — gambar tidak pernah dikunci opacity: 0 sehingga selalu tampil
-          walau selesai dimuat dari cache atau sebelum hydration selesai. */}
-      <div
-        className="skeleton-line absolute inset-0"
-        style={{aspectRatio: `${cover.width} / ${cover.height}`}}
-        aria-hidden="true"
-      />
+      {/* Shimmer placeholder shown until the actual thumbnail finishes loading */}
+      {!loaded && (
+        <div
+          className="skeleton-line absolute inset-0"
+          style={{aspectRatio: `${cover.width} / ${cover.height}`}}
+          aria-hidden="true"
+        />
+      )}
       <img
+        ref={imgRef}
         src={cover.thumb}
-        alt={cover.alt || ''}
+        alt=""
         loading={eager ? 'eager' : 'lazy'}
-        style={{aspectRatio: `${cover.width} / ${cover.height}`}}
-        className="relative z-10 block w-full h-auto object-cover grayscale brightness-[.7] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-100 group-active:grayscale-0 group-active:brightness-100"
+        onLoad={() => setLoaded(true)}
+        style={{aspectRatio: `${cover.width} / ${cover.height}`, opacity: loaded ? 1 : 0}}
+        className="block w-full h-auto grayscale brightness-[.7] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-100 group-active:grayscale-0 group-active:brightness-100"
       />
       {post.images.length > 1 && (
-        <div className="absolute top-2 right-2 z-20 flex items-center gap-1 bg-black/60 rounded-full px-2 py-0.5 backdrop-blur-sm">
+        <div className="absolute top-2 right-2 flex items-center gap-1 bg-black/60 rounded-full px-2 py-0.5 backdrop-blur-sm">
           <span className="font-mono text-[11px] text-white/90">1/{post.images.length}</span>
         </div>
       )}
@@ -295,6 +325,7 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
 }
 
 const PAGE_SIZE = 24
+
 
 export default function Gallery() {
   const {posts} = useLoaderData<typeof loader>() as unknown as {posts: PhotoPost[]; did: string}
