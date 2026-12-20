@@ -18,6 +18,7 @@ import {useRef} from 'react'
 import {Link as ExternalLink} from '../components/link'
 import {BskyEmbed} from '../components/bsky-embed'
 import {Comments} from '../components/comments'
+import {googleClientId as getGoogleClientId, listComments, readSession} from '../lib/comments.server.js'
 import {TopRow} from '../components/top-row'
 import {estimateReadingMinutes, formatDate} from '../lib/post-utils.js'
 
@@ -43,11 +44,18 @@ function extractPostSeo(post: LeafletDocument, did?: string) {
   return {description, ogImageUrl}
 }
 
-export const loader = async ({params}: LoaderFunctionArgs) => {
+export const loader = async ({params, request}: LoaderFunctionArgs) => {
   const {rkey} = params
-  const [post, profile] = await Promise.all([getPost(rkey!), getProfile()])
+  const [post, profile, initialComments] = await Promise.all([
+    getPost(rkey!),
+    getProfile(),
+    listComments(rkey!).catch(() => []),
+  ])
+  const session = readSession(request)
+  const initialMe = session ? {name: session.name, email: session.email, isAdmin: session.isAdmin} : null
+  const initialGoogleClientId = getGoogleClientId()
   const siteUrl = (process.env.SITE_URL ?? 'https://www.mutho.my.id').replace(/\/+$/, '')
-  return json({did: getDid(), post, profile, rkey, siteUrl})
+  return json({did: getDid(), post, profile, rkey, siteUrl, initialComments, initialMe, initialGoogleClientId})
 }
 
 export const meta: MetaFunction<typeof loader> = ({data}) => {
@@ -79,12 +87,15 @@ export const meta: MetaFunction<typeof loader> = ({data}) => {
 }
 
 export default function Posts() {
-  const {did, post, profile, rkey, siteUrl} = useLoaderData<{
+  const {did, post, profile, rkey, siteUrl, initialComments, initialMe, initialGoogleClientId} = useLoaderData<{
     did: string
     post: LeafletDocument
     profile: AppBskyActorDefs.ProfileViewDetailed
     rkey: string
     siteUrl: string
+    initialComments: any[]
+    initialMe: {name: string; email: string; isAdmin: boolean} | null
+    initialGoogleClientId: string | null
   }>()
 
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -152,7 +163,7 @@ export default function Posts() {
 
       {/* Kolom komentar sendiri (Redis) — tanpa akun, dengan notifikasi email balasan */}
       <div className="mt-14 pt-8 border-t border-[var(--n-1e1e1e)]">
-        <Comments postId={rkey} postTitle={post.title} />
+        <Comments postId={rkey} postTitle={post.title} initialComments={initialComments} initialMe={initialMe} initialGoogleClientId={initialGoogleClientId} />
       </div>
 
       <TopRow />

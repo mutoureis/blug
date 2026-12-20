@@ -1,9 +1,9 @@
-import {json, MetaFunction} from '@remix-run/node'
+import {json, LoaderFunctionArgs, MetaFunction} from '@remix-run/node'
 import {getPosts} from '../../atproto/index.js'
 import {getDid} from '../../atproto/getDid.js'
 import {Link, useLoaderData} from '@remix-run/react'
-import {useMemo, useState, useEffect} from 'react'
-import {LeafletDocument} from 'src/types'
+import {useMemo, useState} from 'react'
+import {LeafletBlock, LeafletDocument} from 'src/types'
 import {TopRow} from '../components/top-row'
 import {estimateReadingMinutes, formatDate} from '../lib/post-utils.js'
 
@@ -13,8 +13,37 @@ type SlimPost = {
   publishedAt: string
   tags: string[]
   description?: string
+  searchText: string
   readingMinutes: number
   image: string | null
+}
+
+// Kumpulkan seluruh teks dari isi tulisan (paragraf, heading, blockquote, code, list)
+// agar fitur pencarian bisa menemukan kata di dalam isi post, bukan cuma judul/tag.
+function extractSearchText(doc: Pick<LeafletDocument, 'content' | 'description'>): string {
+  const parts: string[] = []
+  if (doc.description) parts.push(doc.description)
+  const walk = (blocks: LeafletBlock[]) => {
+    for (const {block} of blocks) {
+      switch (block.$type) {
+        case 'pub.leaflet.blocks.text':
+        case 'pub.leaflet.blocks.blockquote':
+        case 'pub.leaflet.blocks.header':
+        case 'pub.leaflet.blocks.code':
+          if (block.plaintext) parts.push(block.plaintext)
+          break
+        case 'pub.leaflet.blocks.list':
+          for (const child of block.children.content) {
+            if ('plaintext' in child && child.plaintext) parts.push(child.plaintext)
+          }
+          break
+        default:
+          break
+      }
+    }
+  }
+  for (const page of doc.content?.pages ?? []) walk(page.blocks)
+  return parts.join(' ').replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
 // Gambar pertama dalam tulisan: cover kalau ada, kalau tidak blok gambar pertama (termasuk di dalam daftar).
@@ -36,24 +65,28 @@ function findPostImage(post: LeafletDocument, did: string): string | null {
   return null
 }
 
-export const loader = async () => {
+export const loader = async ({request}: LoaderFunctionArgs) => {
   const did = getDid()
+  const url = new URL(request.url)
+  const initialQuery = url.searchParams.get('q') ?? ''
+  const initialTag = url.searchParams.get('tag') ?? ''
+
   try {
     const rawPosts = await getPosts(undefined)
-    // Kirim ke browser hanya yang dibutuhkan daftar (bukan seluruh isi tulisan) -> halaman Writing lebih ringan.
     const posts: SlimPost[] = rawPosts.map(p => ({
       rkey: p.rkey,
       title: String(p.title),
       publishedAt: p.publishedAt,
       tags: p.tags ?? [],
       description: p.description?.slice(0, 180),
+      searchText: extractSearchText(p),
       readingMinutes: estimateReadingMinutes(p),
       image: findPostImage(p, did),
     }))
-    return json({posts, did})
+    return json({posts, did, initialQuery, initialTag})
   } catch (err) {
     console.error('Blog loader error:', err)
-    return json({posts: [] as SlimPost[], did})
+    return json({posts: [] as SlimPost[], did, initialQuery, initialTag})
   }
 }
 
@@ -62,11 +95,10 @@ export const meta: MetaFunction = () => [
   {name: 'description', content: 'thoughts and vibes from mutho'},
 ]
 
-
-
 export default function Blog() {
-  const {posts} = useLoaderData<typeof loader>()
-  const [query, setQuery] = useState('')
+  const {posts, initialQuery, initialTag} = useLoaderData<typeof loader>()
+  const [query, setQuery] = useState(initialQuery)
+  const [tag, setTag] = useState(initialTag)
 
   const entries = useMemo(
     () =>
@@ -78,6 +110,7 @@ export default function Blog() {
           date: new Date(p.publishedAt),
           tags: p.tags ?? [],
           excerpt: p.description,
+          searchText: p.searchText ?? '',
           minutes: p.readingMinutes,
         }))
         .sort((a, b) => b.date.getTime() - a.date.getTime()),
@@ -85,10 +118,14 @@ export default function Blog() {
   )
 
   const q = query.trim().toLowerCase()
-  const [tag, setTag] = useState('')
   const allTags = [...new Set(entries.flatMap(e => e.tags))].sort()
   const filtered = entries.filter(
-    e => (!tag || e.tags.includes(tag)) && (!q || [e.title, e.excerpt ?? '', ...e.tags].some(v => v.toLowerCase().includes(q))),
+    e =>
+      (!tag || e.tags.includes(tag)) &&
+      (!q ||
+        e.title.toLowerCase().includes(q) ||
+        e.searchText.includes(q) ||
+        e.tags.some(t => t.toLowerCase().includes(q))),
   )
 
   return (
@@ -96,14 +133,18 @@ export default function Blog() {
       <h1 className="pg">Writing<span className="text-[#4a9eff]">.</span></h1>
       <p className="sub">Just writing random stuff here.</p>
 
-      <input
-        type="search"
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        placeholder="Search writing…"
-        aria-label="Search writing"
-        className="w-full mb-4 bg-transparent border-0 border-b border-[var(--n-1e1e1e)] pb-2 text-[16px] text-[var(--n-f0f0f0)] placeholder:text-[var(--n-666666)] outline-none focus:border-[#4a9eff] transition-colors"
-      />
+      <form method="get" action="/blog" role="search">
+        {tag && <input type="hidden" name="tag" value={tag} />}
+        <input
+          type="search"
+          name="q"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search writing…"
+          aria-label="Search writing"
+          className="w-full mb-4 bg-transparent border-0 border-b border-[var(--n-1e1e1e)] pb-2 text-[16px] text-[var(--n-f0f0f0)] placeholder:text-[var(--n-666666)] outline-none focus:border-[#4a9eff] transition-colors"
+        />
+      </form>
 
       {allTags.length > 0 && (
         <div className="flex gap-5 overflow-x-auto mb-2 font-mono text-[12px] tracking-[0.16em] uppercase" aria-label="Filter by tag" data-no-swipe>
@@ -143,7 +184,7 @@ export default function Blog() {
             </div>
           )
         })}
-        {filtered.length === 0 && <p className="sub">Nothing here yet.</p>}
+        {filtered.length === 0 && <p className="sub">No posts found{q ? ` for “${query}”` : ''}.</p>}
       </div>
 
       <TopRow />
