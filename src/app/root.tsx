@@ -17,13 +17,19 @@ import styles from './tailwind.css?url'
 import {getProfile} from 'src/atproto'
 import {AppBskyActorDefs} from '@atproto/api'
 
+// Font dimuat lewat useEffect (bukan <link rel="stylesheet"> di <head>): stylesheet di <head> menahan
+// eksekusi JavaScript sampai selesai diunduh, jadi kalau Google Fonts lambat seluruh situs "mati"
+// (komentar macet di "Memuat…", foto tidak muncul, pencarian tidak jalan). Selama font belum datang,
+// teks tampil dengan font sistem lalu berganti sendiri.
+const FONT_CSS =
+  'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap'
+
 export const links: LinksFunction = () => [
   {rel: 'stylesheet', href: styles},
   {rel: 'icon', href: '/favicon.ico'},
   {rel: 'manifest', href: '/manifest.webmanifest'},
   {rel: 'preconnect', href: 'https://fonts.googleapis.com'},
   {rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous'},
-  {href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap', rel: 'stylesheet'},
 ]
 
 export const loader = async () => {
@@ -58,6 +64,15 @@ export function Layout({children}: {children: React.ReactNode}) {
   const dragging = React.useRef(false)
   const swipeBlocked = React.useRef(false)
   const [dragOffset, setDragOffset] = React.useState(0)
+
+  React.useEffect(() => {
+    if (document.getElementById('plex-fonts')) return
+    const l = document.createElement('link')
+    l.id = 'plex-fonts'
+    l.rel = 'stylesheet'
+    l.href = FONT_CSS
+    document.head.appendChild(l)
+  }, [])
 
   // Tinggi navigasi bawah diukur supaya isi halaman (dan "↑ top") berhenti tepat di atasnya.
   const navRef = React.useRef<HTMLElement | null>(null)
