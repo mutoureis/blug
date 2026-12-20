@@ -39,11 +39,23 @@ function fmt(iso: string) {
 
 // Semua komentar wajib lewat login Google. Browser hanya mengirim token Google sekali ke server;
 // server memverifikasinya lalu memberi cookie sesi (30 hari), jadi tidak perlu login ulang tiap komentar.
-export function Comments({postId, postTitle}: {postId: string; postTitle: string}) {
-  const [comments, setComments] = useState<PublicComment[]>([])
-  const [me, setMe] = useState<Me | null>(null)
-  const [googleClientId, setGoogleClientId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+export function Comments({
+  postId,
+  postTitle,
+  initialComments,
+  initialMe = null,
+  initialGoogleClientId = null,
+}: {
+  postId: string
+  postTitle: string
+  initialComments?: PublicComment[]
+  initialMe?: Me | null
+  initialGoogleClientId?: string | null
+}) {
+  const [comments, setComments] = useState<PublicComment[]>(initialComments ?? [])
+  const [me, setMe] = useState<Me | null>(initialMe)
+  const [googleClientId, setGoogleClientId] = useState<string | null>(initialGoogleClientId)
+  const [loading, setLoading] = useState(initialComments === undefined)
   const [loadError, setLoadError] = useState('')
   const [replyTo, setReplyTo] = useState<PublicComment | null>(null)
   const [body, setBody] = useState('')
