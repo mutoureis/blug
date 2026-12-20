@@ -16,6 +16,7 @@ import {json, LinksFunction} from '@remix-run/node'
 import styles from './tailwind.css?url'
 import {getProfile} from 'src/atproto'
 import {AppBskyActorDefs} from '@atproto/api'
+import {BackgroundMusic} from './components/background-music'
 
 // Font dimuat lewat useEffect (bukan <link rel="stylesheet"> di <head>): stylesheet di <head> menahan
 // eksekusi JavaScript sampai selesai diunduh, jadi kalau Google Fonts lambat seluruh situs "mati"
@@ -186,7 +187,10 @@ export function Layout({children}: {children: React.ReactNode}) {
             <nav className="hidden sm:flex gap-1">
               {navItems.map(item => <PillNavItem key={item.key} item={item} />)}
             </nav>
-            <ThemeButton />
+            <div className="flex items-center gap-5">
+              <BackgroundMusic />
+              <ThemeButton />
+            </div>
             </div>
           </header>
 
