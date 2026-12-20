@@ -313,7 +313,7 @@ function PhotoTile({post, eager, onClick}: {post: PhotoPost; eager?: boolean; on
         loading={eager ? 'eager' : 'lazy'}
         onLoad={() => setLoaded(true)}
         style={{aspectRatio: `${cover.width} / ${cover.height}`, opacity: loaded ? 1 : 0}}
-        className="block w-full h-auto grayscale brightness-[.7] transition duration-500 ease-out group-hover:grayscale-0 group-hover:brightness-100 group-active:grayscale-0 group-active:brightness-100"
+        className="block w-full h-auto transition-opacity duration-300"
       />
       {post.images.length > 1 && (
         <div className="absolute top-2 right-2 flex items-center gap-1 bg-black/60 rounded-full px-2 py-0.5 backdrop-blur-sm">
