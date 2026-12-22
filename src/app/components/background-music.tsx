@@ -19,6 +19,7 @@ export function BackgroundMusic() {
   const wantedRef = useRef(true) // pengunjung belum mematikan musik
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [detail, setDetail] = useState('') // keterangan singkat penyebab gagal
 
   const tryPlay = useCallback(async () => {
     const a = audioRef.current
@@ -45,6 +46,14 @@ export function BackgroundMusic() {
     a.addEventListener('pause', () => setPlaying(false))
     a.addEventListener('error', () => {
       setFailed(true)
+      // Cek langsung ke server supaya penyebabnya jelas: 404 = file tidak ada di server, dst.
+      const code = a.error?.code
+      fetch(AUDIO_SRC, {method: 'HEAD'})
+        .then(r => {
+          const type = r.headers.get('content-type') || ''
+          setDetail(r.ok && type.includes('audio') ? `format (${code})` : r.ok ? `bukan audio (${type.split(';')[0] || '?'})` : `http ${r.status}`)
+        })
+        .catch(() => setDetail(`jaringan (${code})`))
       console.warn(
         `[musik] Gagal memuat ${AUDIO_SRC} (kode ${a.error?.code}). Pastikan file ada di public${AUDIO_SRC}, ` +
           'namanya persis sama (huruf besar/kecil berpengaruh), dan formatnya mp3/m4a/ogg/wav.',
@@ -98,7 +107,7 @@ export function BackgroundMusic() {
         title={`File audio tidak ditemukan: ${AUDIO_SRC}`}
         aria-label="File audio tidak ditemukan, ketuk untuk memuat ulang"
         className="flex items-center gap-1.5 font-mono text-[12px] leading-none tracking-[0.16em] uppercase text-[#e5786d]">
-        <span aria-hidden="true">♪</span>error
+        <span aria-hidden="true">♪</span>error{detail ? ` · ${detail}` : ''}
       </button>
     )
   }
