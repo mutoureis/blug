@@ -43,7 +43,13 @@ export function BackgroundMusic() {
     audioRef.current = a
     a.addEventListener('play', () => setPlaying(true))
     a.addEventListener('pause', () => setPlaying(false))
-    a.addEventListener('error', () => setFailed(true)) // file tidak ada -> tombol disembunyikan
+    a.addEventListener('error', () => {
+      setFailed(true)
+      console.warn(
+        `[musik] Gagal memuat ${AUDIO_SRC} (kode ${a.error?.code}). Pastikan file ada di public${AUDIO_SRC}, ` +
+          'namanya persis sama (huruf besar/kecil berpengaruh), dan formatnya mp3/m4a/ogg/wav.',
+      )
+    })
 
     // Coba langsung (berhasil kalau browser mengizinkan); kalau tidak, tunggu interaksi pertama.
     const events = ['pointerdown', 'touchend', 'keydown', 'click'] as const
@@ -83,7 +89,20 @@ export function BackgroundMusic() {
     }
   }
 
-  if (failed) return null
+  // File gagal dimuat: tombol tetap terlihat supaya masalahnya ketahuan (ketuk untuk coba lagi).
+  if (failed) {
+    return (
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        title={`File audio tidak ditemukan: ${AUDIO_SRC}`}
+        aria-label="File audio tidak ditemukan, ketuk untuk memuat ulang"
+        className="flex items-center gap-1.5 font-mono text-[12px] leading-none tracking-[0.16em] uppercase text-[#e5786d]">
+        <span aria-hidden="true">♪</span>error
+      </button>
+    )
+  }
+
 
   return (
     <button
